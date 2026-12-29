@@ -100,8 +100,10 @@ script in its folder. You can run the script locally and get the same result.
 | **IaC: medallion with fabric-cicd** | `fabric-cicd/deploy.sh` | environment | the contents of `fabric-cicd/workspace/` in `<prefix>-<env>` |
 | **Capacities: pause or resume** | `fabric-cli/capacities.sh` | action (status, pause, resume), prefix | pauses every training day capacity, and does so every evening |
 
-Every pipeline that takes an environment also offers **all**: dev, tst and prd side by side (a matrix
-on GitHub, a stage per environment on Azure DevOps).
+Every pipeline that takes an environment also offers **all**. On GitHub that's a matrix: dev, tst
+and prd side by side. On Azure DevOps it's a promotion: dev, then tst, then prd, and prd waits
+for an approval on the `fabric-prd` environment. (GitHub can gate environments too, but only in
+public repositories or on GitHub Enterprise.)
 
 **No secrets.** Every pipeline signs in with OpenID Connect (workload identity federation). GitHub
 or Azure DevOps hands the run a short-lived token, and Entra ID trusts it because the app

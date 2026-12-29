@@ -3,6 +3,7 @@
 #   scope workspaces: workspace <prefix>-<env> on an existing capacity (Bicep, trial, admin)
 # Signs in with OIDC: no secrets. Azure DevOps twin: .azure-pipelines/iac-terraform.yml
 name: "IaC: Terraform"
+run-name: "Terraform ${{ inputs.action }} ${{ inputs.scope }} ${{ inputs.environment }} (${{ inputs.prefix || vars.WORKSHOP_PREFIX }})"
 
 on:
   workflow_dispatch:
@@ -72,6 +73,18 @@ jobs:
       WORKSPACE_ADMINS: ${{ vars.WORKSPACE_ADMINS }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Record the inputs
+        env:
+          INPUTS: ${{ toJSON(inputs) }}
+        run: |
+          {
+            echo "### Inputs"
+            echo "| Input | Value |"
+            echo "| --- | --- |"
+            jq -r 'to_entries[] | "| \(.key) | \(.value) |"' <<< "$INPUTS"
+            echo "| *prefix used* | ${PREFIX:-${TF_VAR_prefix:-}} |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: hashicorp/setup-terraform@v3
         with:

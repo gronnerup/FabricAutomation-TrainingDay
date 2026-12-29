@@ -24,8 +24,8 @@ everything, thanks to **environment: all**:
 | --- | --- | --- | --- |
 | 1 | GitHub | IaC: Terraform | `apply`, `all`, scope `platform`, prefix `fabfeb-tf` |
 | 2 | GitHub | IaC: medallion with fabric-cicd | `all`, prefix `fabfeb-tf` |
-| 3 | Azure DevOps | IaC - Bicep capacity | `deploy`, `all`, prefix `fabfeb-bicep` |
-| 4 | Azure DevOps | IaC - medallion with Fabric CLI | `create`, `all`, prefix `fabfeb-bicep` |
+| 3 | Azure DevOps | IaC - Bicep capacity | `deploy`, `all`, prefix `fabfeb-bicep` (approve prd) |
+| 4 | Azure DevOps | IaC - medallion with Fabric CLI | `create`, `all`, prefix `fabfeb-bicep` (approve prd) |
 
 Then run **Capacities: pause or resume** with `pause`. It pauses all six, and it runs every
 evening anyway. On the morning of the session, run it with `resume` and prefix `fabfeb`, which
@@ -61,8 +61,10 @@ the Azure portal.
 `PREFIX=fabfeb-bicep`: *already there*, five times. Now change that workspace's description in
 the portal and run it again: still *already there*. Repeatable, but blind to drift.
 
-**8. Same thing, other platform.** Open the Azure DevOps YAML for a step you just showed on
-GitHub. Same parameters, same script, different YAML around it.
+**8. Same thing, other platform, plus a gate.** Open the Azure DevOps YAML for a step you just
+showed on GitHub: same parameters, same script, different YAML around it. Then start **IaC -
+medallion with Fabric CLI** with `create`, `all`: dev, then tst, then prd stops and waits for your
+approval. Approve it on screen.
 
 **9. Three layers, three owners** (slides 32 and 33). Terraform builds the house, the Fabric CLI
 moves the furniture in. Hand over to frameworks.

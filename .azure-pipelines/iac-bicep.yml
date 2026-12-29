@@ -15,7 +15,7 @@ parameters:
     default: what-if
     values: [what-if, deploy, delete]
   - name: environment
-    displayName: Environment
+    displayName: "Environment (all = dev, then tst, then prd; prd waits for approval)"
     type: string
     default: dev
     values: [dev, tst, prd, all]
@@ -45,32 +45,28 @@ pool:
   vmImage: ubuntu-latest
 
 stages:
-  - ${{ each env in split('dev,tst,prd', ',') }}:
-      - ${{ if or(eq(parameters.environment, 'all'), eq(parameters.environment, env)) }}:
-          - stage: ${{ env }}
-            displayName: ${{ parameters.action }} (${{ env }})
-            dependsOn: []
-            jobs:
-              - job: bicep
-                steps:
-                  - checkout: self
+  - template: templates/environment-stages.yml
+    parameters:
+      environment: ${{ parameters.environment }}
+      gated: ${{ ne(parameters.action, 'what-if') }}
+      name: bicep ${{ parameters.action }}
+      steps:
+        - task: AzureCLI@2
+          displayName: bicep ${{ parameters.action }}
+          inputs:
+            azureSubscription: fabric-automation # signs az in; deploy.sh uses that session
+            scriptType: bash
+            scriptLocation: inlineScript
+            inlineScript: |
+              set -euo pipefail
+              trim() { echo "$1" | xargs; }
 
-                  - task: AzureCLI@2
-                    displayName: bicep ${{ parameters.action }}
-                    inputs:
-                      azureSubscription: fabric-automation # signs az in; deploy.sh uses that session
-                      scriptType: bash
-                      scriptLocation: inlineScript
-                      inlineScript: |
-                        set -euo pipefail
-                        trim() { echo "$1" | xargs; }
+              prefix="$(trim '${{ parameters.prefix }}')"
+              export PREFIX="${prefix:-${WORKSHOP_PREFIX:-}}"
+              export LOCATION="${AZURE_LOCATION:-northeurope}"
+              export CREATE_RESOURCE_GROUP="${{ lower(eq(parameters.resourceGroupMode, 'create')) }}"
+              export CAPACITY_SKU="${{ parameters.capacitySku }}"
+              rg="$(trim '${{ parameters.resourceGroupName }}')"
+              if [[ -n "$rg" ]]; then export RESOURCE_GROUP_NAME="$rg"; fi
 
-                        prefix="$(trim '${{ parameters.prefix }}')"
-                        export PREFIX="${prefix:-${WORKSHOP_PREFIX:-}}"
-                        export LOCATION="${AZURE_LOCATION:-northeurope}"
-                        export CREATE_RESOURCE_GROUP="${{ lower(eq(parameters.resourceGroupMode, 'create')) }}"
-                        export CAPACITY_SKU="${{ parameters.capacitySku }}"
-                        rg="$(trim '${{ parameters.resourceGroupName }}')"
-                        if [[ -n "$rg" ]]; then export RESOURCE_GROUP_NAME="$rg"; fi
-
-                        bash modules/02-infrastructure-as-code/bicep/deploy.sh ${{ parameters.action }} ${{ env }}
+              bash modules/02-infrastructure-as-code/bicep/deploy.sh ${{ parameters.action }} "$ENVIRONMENT"

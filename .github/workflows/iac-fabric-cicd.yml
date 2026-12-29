@@ -3,6 +3,7 @@
 # workspace Terraform created. Signs in with OIDC: no secrets.
 # Azure DevOps twin: .azure-pipelines/iac-fabric-cicd.yml
 name: "IaC: medallion with fabric-cicd"
+run-name: "fab deploy ${{ inputs.environment }} (${{ inputs.prefix || vars.WORKSHOP_PREFIX }})"
 
 on:
   workflow_dispatch:
@@ -36,6 +37,18 @@ jobs:
       PYTHONIOENCODING: utf-8
     steps:
       - uses: actions/checkout@v4
+
+      - name: Record the inputs
+        env:
+          INPUTS: ${{ toJSON(inputs) }}
+        run: |
+          {
+            echo "### Inputs"
+            echo "| Input | Value |"
+            echo "| --- | --- |"
+            jq -r 'to_entries[] | "| \(.key) | \(.value) |"' <<< "$INPUTS"
+            echo "| *prefix used* | ${PREFIX:-${TF_VAR_prefix:-}} |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/setup-python@v5
         with:

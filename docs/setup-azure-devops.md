@@ -65,7 +65,18 @@ which is a good moment to read what you're allowing.
 These match the GitHub variable names, so the scripts read them the same way on both platforms.
 None is secret. Client and tenant ID come from the service connection itself.
 
-## 4. Create the pipelines
+## 4. Environments and the approval before prd
+
+The environment pipelines run one stage per environment, in order: dev, then tst, then prd.
+Each stage deploys to an Azure DevOps *environment*: `fabric-dev`, `fabric-tst` and
+`fabric-prd`. They are created on the first run if they don't exist, or ahead of time under
+*Pipelines > Environments > New environment* (resource: None).
+
+Then make prd wait for a person: *Pipelines > Environments > fabric-prd > ⋮ > Approvals and
+checks > + > Approvals*, and add yourself or a group. Every stage that deploys to prd now pauses
+until someone approves it. Read-only runs (`plan`, `what-if`) never wait.
+
+## 5. Create the pipelines
 
 For each file in `.azure-pipelines/`: *Pipelines > New pipeline > (your repo) > Existing Azure
 Pipelines YAML file > pick the file > Save* (not Run). Then rename it:
@@ -90,7 +101,7 @@ for f in iac-terraform iac-bicep iac-fabric-cli iac-fabric-cicd capacities; do
 done
 ```
 
-## 5. Run a pipeline
+## 6. Run a pipeline
 
 *Pipelines > pick one > Run pipeline.* The runtime parameters appear in the run dialog. Leave
 **prefix** blank to use `WORKSHOP_PREFIX`. The first run asks you to **permit** the service
@@ -110,7 +121,7 @@ Every pipeline signs in with an `AzureCLI@2` step on the `fabric-automation` con
 
 ## Going further
 
-* **Approvals.** Add *Approvals and checks* to the service connection, or create one connection
-  per environment and gate prd.
+* **More gates.** Add an approval to `fabric-tst` too, a business-hours check, or a required
+  template check on the service connection, so only these pipelines can use it.
 * **One identity per environment.** A separate app registration, and service connection, for
   prd, with only prd's roles.

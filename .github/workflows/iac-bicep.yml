@@ -3,6 +3,7 @@
 # workspaces) or the Fabric CLI. Signs in with OIDC: no secrets.
 # Azure DevOps twin: .azure-pipelines/iac-bicep.yml
 name: "IaC: Bicep capacity"
+run-name: "Bicep ${{ inputs.action }} ${{ inputs.environment }} (${{ inputs.prefix || vars.WORKSHOP_PREFIX }})"
 
 on:
   workflow_dispatch:
@@ -55,6 +56,18 @@ jobs:
       CAPACITY_ADMINS: ${{ vars.CAPACITY_ADMINS }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Record the inputs
+        env:
+          INPUTS: ${{ toJSON(inputs) }}
+        run: |
+          {
+            echo "### Inputs"
+            echo "| Input | Value |"
+            echo "| --- | --- |"
+            jq -r 'to_entries[] | "| \(.key) | \(.value) |"' <<< "$INPUTS"
+            echo "| *prefix used* | ${PREFIX:-${TF_VAR_prefix:-}} |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Sign in to Azure (OIDC)
         uses: azure/login@v2

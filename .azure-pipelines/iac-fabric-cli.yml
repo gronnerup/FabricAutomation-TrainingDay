@@ -15,7 +15,7 @@ parameters:
     default: create
     values: [create, remove]
   - name: environment
-    displayName: "Workspace <prefix>-<env> on capacity fc<prefix><env>"
+    displayName: "Workspace <prefix>-<env> on fc<prefix><env> (all = dev, then tst, then prd; prd waits for approval)"
     type: string
     default: dev
     values: [dev, tst, prd, all]
@@ -41,41 +41,37 @@ pool:
   vmImage: ubuntu-latest
 
 stages:
-  - ${{ each env in split('dev,tst,prd', ',') }}:
-      - ${{ if or(eq(parameters.environment, 'all'), eq(parameters.environment, env)) }}:
-          - stage: ${{ env }}
-            displayName: ${{ parameters.action }} medallion (${{ env }})
-            dependsOn: []
-            jobs:
-              - job: medallion
-                steps:
-                  - checkout: self
+  - template: templates/environment-stages.yml
+    parameters:
+      environment: ${{ parameters.environment }}
+      gated: true
+      name: ${{ parameters.action }} medallion
+      steps:
+        - task: UsePythonVersion@0
+          inputs:
+            versionSpec: "3.12"
 
-                  - task: UsePythonVersion@0
-                    inputs:
-                      versionSpec: "3.12"
+        - script: pip install -r requirements.txt
+          displayName: Install the Fabric CLI
 
-                  - script: pip install -r requirements.txt
-                    displayName: Install the Fabric CLI
+        - task: AzureCLI@2
+          displayName: ${{ parameters.action }} the medallion
+          inputs:
+            azureSubscription: fabric-automation
+            scriptType: bash
+            scriptLocation: inlineScript
+            addSpnToEnvironment: true # exposes servicePrincipalId, tenantId and the OIDC idToken
+            inlineScript: |
+              set -euo pipefail
+              trim() { echo "$1" | xargs; }
 
-                  - task: AzureCLI@2
-                    displayName: ${{ parameters.action }} the medallion
-                    inputs:
-                      azureSubscription: fabric-automation
-                      scriptType: bash
-                      scriptLocation: inlineScript
-                      addSpnToEnvironment: true # exposes servicePrincipalId, tenantId and the OIDC idToken
-                      inlineScript: |
-                        set -euo pipefail
-                        trim() { echo "$1" | xargs; }
+              export AZURE_CLIENT_ID="$servicePrincipalId" AZURE_TENANT_ID="$tenantId" AZURE_FEDERATED_TOKEN="$idToken"
 
-                        export AZURE_CLIENT_ID="$servicePrincipalId" AZURE_TENANT_ID="$tenantId" AZURE_FEDERATED_TOKEN="$idToken"
+              prefix="$(trim '${{ parameters.prefix }}')"
+              export PREFIX="${prefix:-${WORKSHOP_PREFIX:-}}"
+              ws="$(trim '${{ parameters.workspaceName }}')"
+              if [[ -n "$ws" ]]; then export WORKSPACE_NAME="$ws"; fi
+              cap="$(trim '${{ parameters.capacityName }}')"
+              if [[ -n "$cap" ]]; then export CAPACITY_NAME="$cap"; fi
 
-                        prefix="$(trim '${{ parameters.prefix }}')"
-                        export PREFIX="${prefix:-${WORKSHOP_PREFIX:-}}"
-                        ws="$(trim '${{ parameters.workspaceName }}')"
-                        if [[ -n "$ws" ]]; then export WORKSPACE_NAME="$ws"; fi
-                        cap="$(trim '${{ parameters.capacityName }}')"
-                        if [[ -n "$cap" ]]; then export CAPACITY_NAME="$cap"; fi
-
-                        bash modules/02-infrastructure-as-code/fabric-cli/medallion.sh ${{ parameters.action }} ${{ env }}
+              bash modules/02-infrastructure-as-code/fabric-cli/medallion.sh ${{ parameters.action }} "$ENVIRONMENT"

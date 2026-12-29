@@ -11,7 +11,7 @@ pr: none
 
 parameters:
   - name: environment
-    displayName: "Target workspace <prefix>-<env>"
+    displayName: "Target workspace <prefix>-<env> (all = dev, then tst, then prd; prd waits for approval)"
     type: string
     default: dev
     values: [dev, tst, prd, all]
@@ -29,35 +29,31 @@ pool:
   vmImage: ubuntu-latest
 
 stages:
-  - ${{ each env in split('dev,tst,prd', ',') }}:
-      - ${{ if or(eq(parameters.environment, 'all'), eq(parameters.environment, env)) }}:
-          - stage: ${{ env }}
-            displayName: deploy to ${{ env }}
-            dependsOn: []
-            jobs:
-              - job: deploy
-                steps:
-                  - checkout: self
+  - template: templates/environment-stages.yml
+    parameters:
+      environment: ${{ parameters.environment }}
+      gated: true
+      name: fab deploy
+      steps:
+        - task: UsePythonVersion@0
+          inputs:
+            versionSpec: "3.12"
 
-                  - task: UsePythonVersion@0
-                    inputs:
-                      versionSpec: "3.12"
+        - script: pip install -r requirements.txt
+          displayName: Install the Fabric CLI
 
-                  - script: pip install -r requirements.txt
-                    displayName: Install the Fabric CLI
+        - task: AzureCLI@2
+          displayName: fab deploy
+          inputs:
+            azureSubscription: fabric-automation
+            scriptType: bash
+            scriptLocation: inlineScript
+            addSpnToEnvironment: true # exposes servicePrincipalId, tenantId and the OIDC idToken
+            inlineScript: |
+              set -euo pipefail
+              export AZURE_CLIENT_ID="$servicePrincipalId" AZURE_TENANT_ID="$tenantId" AZURE_FEDERATED_TOKEN="$idToken"
 
-                  - task: AzureCLI@2
-                    displayName: fab deploy
-                    inputs:
-                      azureSubscription: fabric-automation
-                      scriptType: bash
-                      scriptLocation: inlineScript
-                      addSpnToEnvironment: true # exposes servicePrincipalId, tenantId and the OIDC idToken
-                      inlineScript: |
-                        set -euo pipefail
-                        export AZURE_CLIENT_ID="$servicePrincipalId" AZURE_TENANT_ID="$tenantId" AZURE_FEDERATED_TOKEN="$idToken"
+              prefix="$(echo '${{ parameters.prefix }}' | xargs)"
+              export PREFIX="${prefix:-${WORKSHOP_PREFIX:-}}"
 
-                        prefix="$(echo '${{ parameters.prefix }}' | xargs)"
-                        export PREFIX="${prefix:-${WORKSHOP_PREFIX:-}}"
-
-                        bash modules/02-infrastructure-as-code/fabric-cicd/deploy.sh ${{ env }}
+              bash modules/02-infrastructure-as-code/fabric-cicd/deploy.sh "$ENVIRONMENT"

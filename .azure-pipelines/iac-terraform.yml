@@ -19,7 +19,7 @@ parameters:
     default: plan
     values: [plan, apply, destroy]
   - name: environment
-    displayName: Environment
+    displayName: "Environment (all = dev, then tst, then prd; prd waits for approval)"
     type: string
     default: dev
     values: [dev, tst, prd, all]
@@ -53,56 +53,52 @@ pool:
   vmImage: ubuntu-latest
 
 stages:
-  - ${{ each env in split('dev,tst,prd', ',') }}:
-      - ${{ if or(eq(parameters.environment, 'all'), eq(parameters.environment, env)) }}:
-          - stage: ${{ env }}
-            displayName: ${{ parameters.action }} ${{ parameters.scope }} (${{ env }})
-            dependsOn: []
-            jobs:
-              - job: terraform
-                steps:
-                  - checkout: self
+  - template: templates/environment-stages.yml
+    parameters:
+      environment: ${{ parameters.environment }}
+      gated: ${{ ne(parameters.action, 'plan') }}
+      name: ${{ parameters.action }} ${{ parameters.scope }}
+      steps:
+        - script: bash scripts/install-terraform.sh
+          displayName: Install Terraform
 
-                  - script: bash scripts/install-terraform.sh
-                    displayName: Install Terraform
+        - task: AzureCLI@2
+          displayName: terraform ${{ parameters.action }}
+          env:
+            # Lets both providers and the state backend ask Azure DevOps for fresh OIDC tokens.
+            SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+          inputs:
+            azureSubscription: fabric-automation
+            scriptType: bash
+            scriptLocation: inlineScript
+            addSpnToEnvironment: true # exposes servicePrincipalId and tenantId
+            inlineScript: |
+              set -euo pipefail
+              trim() { echo "$1" | xargs; }
 
-                  - task: AzureCLI@2
-                    displayName: terraform ${{ parameters.action }}
-                    env:
-                      # Lets both providers and the state backend ask Azure DevOps for fresh OIDC tokens.
-                      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
-                    inputs:
-                      azureSubscription: fabric-automation
-                      scriptType: bash
-                      scriptLocation: inlineScript
-                      addSpnToEnvironment: true # exposes servicePrincipalId and tenantId
-                      inlineScript: |
-                        set -euo pipefail
-                        trim() { echo "$1" | xargs; }
+              # OIDC through the service connection, for azurerm, the backend and the Fabric provider.
+              export ARM_USE_OIDC=true FABRIC_USE_OIDC=true
+              export ARM_CLIENT_ID="$servicePrincipalId" FABRIC_CLIENT_ID="$servicePrincipalId"
+              export ARM_TENANT_ID="$tenantId" FABRIC_TENANT_ID="$tenantId"
+              ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
+              export ARM_SUBSCRIPTION_ID
+              export ARM_OIDC_AZURE_SERVICE_CONNECTION_ID="${AZURE_SERVICE_CONNECTION_ID:?Add AZURE_SERVICE_CONNECTION_ID to the variable group}"
+              export FABRIC_AZURE_DEVOPS_SERVICE_CONNECTION_ID="$AZURE_SERVICE_CONNECTION_ID"
+              export ARM_OIDC_REQUEST_TOKEN="$SYSTEM_ACCESSTOKEN" FABRIC_OIDC_REQUEST_TOKEN="$SYSTEM_ACCESSTOKEN"
 
-                        # OIDC through the service connection, for azurerm, the backend and the Fabric provider.
-                        export ARM_USE_OIDC=true FABRIC_USE_OIDC=true
-                        export ARM_CLIENT_ID="$servicePrincipalId" FABRIC_CLIENT_ID="$servicePrincipalId"
-                        export ARM_TENANT_ID="$tenantId" FABRIC_TENANT_ID="$tenantId"
-                        ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
-                        export ARM_SUBSCRIPTION_ID
-                        export ARM_OIDC_AZURE_SERVICE_CONNECTION_ID="${AZURE_SERVICE_CONNECTION_ID:?Add AZURE_SERVICE_CONNECTION_ID to the variable group}"
-                        export FABRIC_AZURE_DEVOPS_SERVICE_CONNECTION_ID="$AZURE_SERVICE_CONNECTION_ID"
-                        export ARM_OIDC_REQUEST_TOKEN="$SYSTEM_ACCESSTOKEN" FABRIC_OIDC_REQUEST_TOKEN="$SYSTEM_ACCESSTOKEN"
+              prefix="$(trim '${{ parameters.prefix }}')"
+              export TF_VAR_prefix="${prefix:-${WORKSHOP_PREFIX:-}}"
+              export TF_VAR_location="${AZURE_LOCATION:-northeurope}"
+              export TF_VAR_create_resource_group="${{ lower(eq(parameters.resourceGroupMode, 'create')) }}"
+              TF_VAR_capacity_admins="$(jq -R -c 'split(",") | map(gsub("^ +| +$"; "")) | map(select(length > 0))' <<< "${CAPACITY_ADMINS:-}")"
+              export TF_VAR_capacity_admins
+              TF_VAR_workspace_admins="$(jq -R -c 'split(",") | map(gsub("^ +| +$"; "")) | map(select(length > 0)) | map(split(":") | {type: .[0], id: .[1]})' <<< "${WORKSPACE_ADMINS:-}")"
+              export TF_VAR_workspace_admins
 
-                        prefix="$(trim '${{ parameters.prefix }}')"
-                        export TF_VAR_prefix="${prefix:-${WORKSHOP_PREFIX:-}}"
-                        export TF_VAR_location="${AZURE_LOCATION:-northeurope}"
-                        export TF_VAR_create_resource_group="${{ lower(eq(parameters.resourceGroupMode, 'create')) }}"
-                        TF_VAR_capacity_admins="$(jq -R -c 'split(",") | map(gsub("^ +| +$"; "")) | map(select(length > 0))' <<< "${CAPACITY_ADMINS:-}")"
-                        export TF_VAR_capacity_admins
-                        TF_VAR_workspace_admins="$(jq -R -c 'split(",") | map(gsub("^ +| +$"; "")) | map(select(length > 0)) | map(split(":") | {type: .[0], id: .[1]})' <<< "${WORKSPACE_ADMINS:-}")"
-                        export TF_VAR_workspace_admins
+              rg="$(trim '${{ parameters.resourceGroupName }}')"
+              if [[ -n "$rg" ]]; then export TF_VAR_resource_group_name="$rg"; fi
+              cap="$(trim '${{ parameters.capacityName }}')"
+              if [[ -n "$cap" ]]; then export TF_VAR_capacity_name="$cap"; fi
 
-                        rg="$(trim '${{ parameters.resourceGroupName }}')"
-                        if [[ -n "$rg" ]]; then export TF_VAR_resource_group_name="$rg"; fi
-                        cap="$(trim '${{ parameters.capacityName }}')"
-                        if [[ -n "$cap" ]]; then export TF_VAR_capacity_name="$cap"; fi
-
-                        bash modules/02-infrastructure-as-code/terraform/run.sh \
-                          ${{ parameters.scope }} ${{ parameters.action }} ${{ env }}
+              bash modules/02-infrastructure-as-code/terraform/run.sh \
+                ${{ parameters.scope }} ${{ parameters.action }} "$ENVIRONMENT"

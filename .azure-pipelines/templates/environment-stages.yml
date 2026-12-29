@@ -1,0 +1,45 @@
+# One stage per environment, in order: dev, then tst, then prd.
+#
+# Every stage depends on the one before it, so with environment 'all' a run promotes
+# dev -> tst -> prd and stops at the first failure. When `gated` is true, each stage runs as
+# a deployment job against the Azure DevOps environment fabric-<env>. Put an approval check
+# on fabric-prd (Pipelines > Environments > fabric-prd > Approvals and checks) and prd waits
+# for a person. Read-only runs (plan, what-if) pass gated: false and never wait.
+#
+# The steps see the environment as $ENVIRONMENT.
+
+parameters:
+  - name: environment # dev | tst | prd | all
+    type: string
+  - name: gated
+    type: boolean
+    default: true
+  - name: name # short label for stages and jobs, e.g. "terraform apply"
+    type: string
+  - name: steps
+    type: stepList
+
+stages:
+  - ${{ each env in split('dev,tst,prd', ',') }}:
+      - ${{ if or(eq(parameters.environment, 'all'), eq(parameters.environment, env)) }}:
+          - stage: ${{ env }}
+            displayName: ${{ parameters.name }} (${{ env }})
+            variables:
+              ENVIRONMENT: ${{ env }}
+            jobs:
+              - ${{ if parameters.gated }}:
+                  - deployment: run
+                    displayName: ${{ parameters.name }} (${{ env }})
+                    environment: fabric-${{ env }}
+                    strategy:
+                      runOnce:
+                        deploy:
+                          steps:
+                            - checkout: self # deployment jobs don't check out by default
+                            - ${{ parameters.steps }}
+              - ${{ else }}:
+                  - job: run
+                    displayName: ${{ parameters.name }} (${{ env }})
+                    steps:
+                      - checkout: self
+                      - ${{ parameters.steps }}
