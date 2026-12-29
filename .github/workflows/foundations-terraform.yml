@@ -1,0 +1,82 @@
+# Foundations 1: Terraform builds the Azure resources (resource group, capacity) and the
+# Fabric workspaces (<prefix>-dev, <prefix>-test). Azure DevOps twin:
+# .azure-pipelines/foundations-terraform.yml
+name: "Foundations: Terraform"
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "plan shows, apply builds, destroy removes"
+        type: choice
+        options: [plan, apply, destroy]
+        default: plan
+      prefix:
+        description: "Name prefix (blank = repository variable WORKSHOP_PREFIX)"
+        type: string
+        default: ""
+      resource_group_mode:
+        description: "create a new resource group, or use an existing empty one"
+        type: choice
+        options: [create, existing]
+        default: create
+      resource_group_name:
+        description: "Resource group name (blank = rg-<prefix>)"
+        type: string
+        default: ""
+      capacity_mode:
+        description: "create a capacity, or use an existing one (ARM pipeline, trial)"
+        type: choice
+        options: [create, existing]
+        default: create
+      capacity_name:
+        description: "Capacity name (blank = fc<prefix>)"
+        type: string
+        default: ""
+      capacity_sku:
+        type: choice
+        options: [F2, F4, F8]
+        default: F2
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: terraform ${{ inputs.action }}
+    runs-on: ubuntu-latest
+    env:
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      TFSTATE_RESOURCE_GROUP: ${{ vars.TFSTATE_RESOURCE_GROUP }}
+      TFSTATE_STORAGE_ACCOUNT: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
+      TFSTATE_CONTAINER: ${{ vars.TFSTATE_CONTAINER || 'tfstate' }}
+      TF_VAR_prefix: ${{ inputs.prefix || vars.WORKSHOP_PREFIX }}
+      TF_VAR_location: ${{ vars.AZURE_LOCATION || 'northeurope' }}
+      TF_VAR_create_resource_group: ${{ inputs.resource_group_mode == 'create' }}
+      TF_VAR_create_capacity: ${{ inputs.capacity_mode == 'create' }}
+      TF_VAR_capacity_sku: ${{ inputs.capacity_sku }}
+      RESOURCE_GROUP_NAME: ${{ inputs.resource_group_name }}
+      CAPACITY_NAME: ${{ inputs.capacity_name }}
+      CAPACITY_ADMINS: ${{ vars.CAPACITY_ADMINS }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.3
+          terraform_wrapper: false
+
+      - name: Map inputs to Terraform variables
+        run: |
+          # Blank inputs stay unset so Terraform's own defaults apply.
+          [[ -n "$RESOURCE_GROUP_NAME" ]] && echo "TF_VAR_resource_group_name=$RESOURCE_GROUP_NAME" >> "$GITHUB_ENV"
+          [[ -n "$CAPACITY_NAME" ]] && echo "TF_VAR_capacity_name=$CAPACITY_NAME" >> "$GITHUB_ENV"
+          # "you@x.com, <spn object id>" -> ["you@x.com","<spn object id>"]
+          admins=$(echo "$CAPACITY_ADMINS" | jq -R -c 'split(",") | map(gsub("^ +| +$"; "")) | map(select(length > 0))')
+          echo "TF_VAR_capacity_admins=$admins" >> "$GITHUB_ENV"
+
+      - name: terraform ${{ inputs.action }}
+        run: bash modules/01-foundations/terraform/run.sh ${{ inputs.action }}

@@ -1,0 +1,27 @@
+# Secrets and personal values never go in git
+*.tfvars
+!*.tfvars.example
+.env
+.env.*
+credentials*.json
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+crash.log
+backend_pipeline.tf
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

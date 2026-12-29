@@ -1,0 +1,35 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/variableLibrary/definition/variables/1.0.0/schema.json",
+  "variables": [
+    {
+      "name": "environment",
+      "note": "Which value set is active. fabric-cicd activates the value set named after the environment it deploys to.",
+      "type": "String",
+      "value": "local"
+    },
+    {
+      "name": "bronze_lakehouse",
+      "note": "Lakehouse for raw, source-aligned data.",
+      "type": "String",
+      "value": "lh_bronze"
+    },
+    {
+      "name": "silver_lakehouse",
+      "note": "Lakehouse for cleaned, conformed data.",
+      "type": "String",
+      "value": "lh_silver"
+    },
+    {
+      "name": "gold_lakehouse",
+      "note": "Lakehouse for the model-ready star.",
+      "type": "String",
+      "value": "lh_gold"
+    },
+    {
+      "name": "sample_rows",
+      "note": "Rows the smoke test writes. Small in dev, a bit bigger in test.",
+      "type": "Integer",
+      "value": 10
+    }
+  ]
+}

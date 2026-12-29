@@ -1,0 +1,23 @@
+# fabric-cicd parameterisation: what changes between the folder in git and a workspace.
+# https://microsoft.github.io/fabric-cicd/latest/how_to/parameterization/
+#
+# The notebook in git points at placeholder ids. At deploy time fabric-cicd swaps them for
+# the ids of the items it just created in the target workspace, so the same folder deploys
+# to dev and test (and to every attendee's tenant) without editing a single file.
+#
+# _ALL_ means "every environment". Replace it with dev: / test: keys when the values differ.
+
+find_replace:
+  # Default lakehouse of nb_smoke_test -> lh_bronze in the target workspace
+  - find_value: "00000000-0000-0000-0000-00000000b001"
+    replace_value:
+      _ALL_: "$items.Lakehouse.lh_bronze.$id"
+    item_type: "Notebook"
+    item_name: "nb_smoke_test"
+
+  # Workspace of that default lakehouse -> the target workspace
+  - find_value: "00000000-0000-0000-0000-00000000f001"
+    replace_value:
+      _ALL_: "$workspace.$id"
+    item_type: "Notebook"
+    item_name: "nb_smoke_test"

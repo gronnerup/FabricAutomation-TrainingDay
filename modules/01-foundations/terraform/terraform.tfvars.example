@@ -1,0 +1,29 @@
+# Copy to terraform.tfvars (git ignores it) and fill in your own values.
+
+prefix   = "pg"          # your initials, keeps your resources apart from everyone else's
+location = "northeurope"
+
+# Variant A: Terraform creates the resource group and the capacity
+create_capacity       = true
+create_resource_group = true
+
+# Variant B: deploy the capacity into an empty resource group someone made for you
+# create_capacity       = true
+# create_resource_group = false
+# resource_group_name   = "rg-fabric-workshop-pg"
+
+# Variant C: only the workspaces, on a capacity that already exists (ARM pipeline, trial, ...)
+# create_capacity = false
+# capacity_name   = "fcpg"
+
+capacity_sku = "F2"
+capacity_admins = [
+  "you@yourtenant.onmicrosoft.com",       # a user: UPN
+  "00000000-0000-0000-0000-000000000000", # the service principal: its OBJECT id, not the app id
+]
+
+# Optional: an Entra group that becomes Admin on every workspace
+# workspace_admin_group_id = "00000000-0000-0000-0000-000000000000"
+
+# Locally you can skip the service principal and use your own `az login` for Fabric
+# fabric_use_cli = true

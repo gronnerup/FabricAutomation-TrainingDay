@@ -1,0 +1,56 @@
+# Foundations, alternative: an ARM template creates the resource group and the capacity.
+# No workspaces: ARM speaks Azure, not Fabric. Follow up with Terraform (capacity_mode:
+# existing) or the Fabric CLI. Azure DevOps twin: .azure-pipelines/foundations-arm.yml
+name: "Foundations: ARM capacity"
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "what-if shows, deploy builds, delete removes"
+        type: choice
+        options: [what-if, deploy, delete]
+        default: what-if
+      prefix:
+        description: "Name prefix (blank = repository variable WORKSHOP_PREFIX)"
+        type: string
+        default: ""
+      resource_group_mode:
+        description: "create a new resource group, or use an existing empty one"
+        type: choice
+        options: [create, existing]
+        default: create
+      resource_group_name:
+        description: "Resource group name (blank = rg-<prefix>)"
+        type: string
+        default: ""
+      capacity_sku:
+        type: choice
+        options: [F2, F4, F8]
+        default: F2
+
+permissions:
+  contents: read
+
+jobs:
+  arm:
+    name: arm ${{ inputs.action }}
+    runs-on: ubuntu-latest
+    env:
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      PREFIX: ${{ inputs.prefix || vars.WORKSHOP_PREFIX }}
+      LOCATION: ${{ vars.AZURE_LOCATION || 'northeurope' }}
+      CREATE_RESOURCE_GROUP: ${{ inputs.resource_group_mode == 'create' }}
+      RESOURCE_GROUP_NAME: ${{ inputs.resource_group_name }}
+      CAPACITY_SKU: ${{ inputs.capacity_sku }}
+      CAPACITY_ADMINS: ${{ vars.CAPACITY_ADMINS }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: arm ${{ inputs.action }}
+        run: |
+          [[ -z "$RESOURCE_GROUP_NAME" ]] && unset RESOURCE_GROUP_NAME
+          bash modules/01-foundations/arm/deploy.sh ${{ inputs.action }}

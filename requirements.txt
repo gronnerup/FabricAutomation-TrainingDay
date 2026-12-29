@@ -1,0 +1,6 @@
+# Pinned. The labs were tested with exactly these versions.
+# fabric-cicd and ms-fabric-cli move together: both depend on PyYAML, and mismatched
+# versions fail at install time.
+ms-fabric-cli==1.9.0
+fabric-cicd==1.6.0
+azure-identity==1.25.3

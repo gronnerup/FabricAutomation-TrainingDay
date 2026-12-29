@@ -1,0 +1,116 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "description": "Fabric Automation training day: a resource group (new or existing) and a Fabric capacity. Deploy at subscription scope."
+  },
+  "parameters": {
+    "resourceGroupName": {
+      "type": "string",
+      "metadata": { "description": "Resource group for the capacity." }
+    },
+    "createResourceGroup": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": { "description": "true creates the resource group, false deploys into an existing one." }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "northeurope"
+    },
+    "capacityName": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 63,
+      "metadata": { "description": "Lowercase letters and digits only, starting with a letter." }
+    },
+    "capacitySku": {
+      "type": "string",
+      "defaultValue": "F2",
+      "allowedValues": ["F2", "F4", "F8", "F16", "F32", "F64"]
+    },
+    "capacityAdmins": {
+      "type": "array",
+      "metadata": { "description": "UPNs for users, object IDs for service principals." }
+    },
+    "tags": {
+      "type": "object",
+      "defaultValue": { "workload": "fabric-automation-training-day" }
+    }
+  },
+  "resources": [
+    {
+      "condition": "[parameters('createResourceGroup')]",
+      "type": "Microsoft.Resources/resourceGroups",
+      "apiVersion": "2024-03-01",
+      "name": "[parameters('resourceGroupName')]",
+      "location": "[parameters('location')]",
+      "tags": "[parameters('tags')]"
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2024-03-01",
+      "name": "fabric-capacity",
+      "resourceGroup": "[parameters('resourceGroupName')]",
+      "dependsOn": [
+        "[subscriptionResourceId('Microsoft.Resources/resourceGroups', parameters('resourceGroupName'))]"
+      ],
+      "properties": {
+        "mode": "Incremental",
+        "expressionEvaluationOptions": { "scope": "inner" },
+        "parameters": {
+          "capacityName": { "value": "[parameters('capacityName')]" },
+          "location": { "value": "[parameters('location')]" },
+          "capacitySku": { "value": "[parameters('capacitySku')]" },
+          "capacityAdmins": { "value": "[parameters('capacityAdmins')]" },
+          "tags": { "value": "[parameters('tags')]" }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "parameters": {
+            "capacityName": { "type": "string" },
+            "location": { "type": "string" },
+            "capacitySku": { "type": "string" },
+            "capacityAdmins": { "type": "array" },
+            "tags": { "type": "object" }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Fabric/capacities",
+              "apiVersion": "2023-11-01",
+              "name": "[parameters('capacityName')]",
+              "location": "[parameters('location')]",
+              "sku": {
+                "name": "[parameters('capacitySku')]",
+                "tier": "Fabric"
+              },
+              "properties": {
+                "administration": {
+                  "members": "[parameters('capacityAdmins')]"
+                }
+              },
+              "tags": "[parameters('tags')]"
+            }
+          ],
+          "outputs": {
+            "capacityId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.Fabric/capacities', parameters('capacityName'))]"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "resourceGroupName": {
+      "type": "string",
+      "value": "[parameters('resourceGroupName')]"
+    },
+    "capacityName": {
+      "type": "string",
+      "value": "[parameters('capacityName')]"
+    }
+  }
+}

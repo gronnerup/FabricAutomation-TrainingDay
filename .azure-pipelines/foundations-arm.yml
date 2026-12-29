@@ -1,0 +1,63 @@
+# Foundations, alternative: an ARM template creates the resource group and the capacity.
+# No workspaces: ARM speaks Azure, not Fabric. Follow up with Terraform (capacityMode:
+# existing) or the Fabric CLI. GitHub twin: .github/workflows/foundations-arm.yml
+
+name: "Foundations - ARM capacity $(Date:yyyyMMdd).$(Rev:r)"
+
+trigger: none
+pr: none
+
+parameters:
+  - name: action
+    displayName: "what-if shows, deploy builds, delete removes"
+    type: string
+    default: what-if
+    values: [what-if, deploy, delete]
+  - name: prefix
+    displayName: "Name prefix (blank = WORKSHOP_PREFIX from the variable group)"
+    type: string
+    default: " "
+  - name: resourceGroupMode
+    displayName: "Resource group: create new, or use an existing empty one"
+    type: string
+    default: create
+    values: [create, existing]
+  - name: resourceGroupName
+    displayName: "Resource group name (blank = rg-<prefix>)"
+    type: string
+    default: " "
+  - name: capacitySku
+    displayName: "Capacity SKU"
+    type: string
+    default: F2
+    values: [F2, F4, F8]
+
+variables:
+  - group: fabric-automation
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - checkout: self
+
+  - task: AzureCLI@2
+    displayName: arm ${{ parameters.action }}
+    inputs:
+      azureSubscription: fabric-automation
+      scriptType: bash
+      scriptLocation: inlineScript
+      inlineScript: |
+        set -euo pipefail
+        trim() { echo "$1" | xargs; }
+
+        # AzureCLI@2 has already signed in with the service connection, so deploy.sh
+        # gets no AZURE_CLIENT_* and uses that session.
+        prefix="$(trim '${{ parameters.prefix }}')"
+        export PREFIX="${prefix:-${WORKSHOP_PREFIX:-}}"
+        export LOCATION="${AZURE_LOCATION:-northeurope}"
+        export CREATE_RESOURCE_GROUP="${{ lower(eq(parameters.resourceGroupMode, 'create')) }}"
+        export CAPACITY_SKU="${{ parameters.capacitySku }}"
+        rg="$(trim '${{ parameters.resourceGroupName }}')"; [[ -n "$rg" ]] && export RESOURCE_GROUP_NAME="$rg"
+
+        bash modules/01-foundations/arm/deploy.sh ${{ parameters.action }}
