@@ -96,6 +96,8 @@ stages:
                         export TF_VAR_create_resource_group="${{ lower(eq(parameters.resourceGroupMode, 'create')) }}"
                         TF_VAR_capacity_admins="$(jq -R -c 'split(",") | map(gsub("^ +| +$"; "")) | map(select(length > 0))' <<< "${CAPACITY_ADMINS:-}")"
                         export TF_VAR_capacity_admins
+                        TF_VAR_workspace_admins="$(jq -R -c 'split(",") | map(gsub("^ +| +$"; "")) | map(select(length > 0)) | map(split(":") | {type: .[0], id: .[1]})' <<< "${WORKSPACE_ADMINS:-}")"
+                        export TF_VAR_workspace_admins
 
                         rg="$(trim '${{ parameters.resourceGroupName }}')"
                         if [[ -n "$rg" ]]; then export TF_VAR_resource_group_name="$rg"; fi

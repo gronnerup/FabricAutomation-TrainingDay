@@ -57,6 +57,7 @@ which is a good moment to read what you're allowing.
 | `WORKSHOP_PREFIX` | `pg` |
 | `AZURE_LOCATION` | `northeurope` |
 | `CAPACITY_ADMINS` | `you@contoso.com,<object id>` |
+| `WORKSPACE_ADMINS` | `User:<your object id>` (or `Group:<object id>`), comma separated |
 | `TFSTATE_RESOURCE_GROUP` | `rg-fabric-tfstate` |
 | `TFSTATE_STORAGE_ACCOUNT` | `tfstatepg2027` |
 | `TFSTATE_CONTAINER` | `tfstate` |

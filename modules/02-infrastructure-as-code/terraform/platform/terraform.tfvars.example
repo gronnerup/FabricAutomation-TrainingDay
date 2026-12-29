@@ -13,5 +13,8 @@ capacity_admins = [
 # create_resource_group = false
 # resource_group_name   = "rg-fabric-workshop-pg"
 
-# Optional: an Entra group that becomes Admin on the workspace
-# workspace_admin_group_id = "00000000-0000-0000-0000-000000000000"
+# Optional: more admins on the workspace. Running locally you are admin already; a pipeline
+# identity is not you, so the pipelines add WORKSPACE_ADMINS here.
+# workspace_admins = [
+#   { id = "00000000-0000-0000-0000-000000000000", type = "Group" },
+# ]

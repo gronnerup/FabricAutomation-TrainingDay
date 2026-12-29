@@ -1,4 +1,4 @@
-# One Fabric workspace on a capacity, with its own identity and, optionally, an admin group.
+# One Fabric workspace on a capacity, with its own identity and the admins you name.
 # Both roots use this module: platform/ (which creates the capacity first) and workspaces/
 # (which uses a capacity that already exists).
 
@@ -26,10 +26,13 @@ variable "capacity_name" {
   type        = string
 }
 
-variable "admin_group_id" {
-  description = "Optional object ID of an Entra group that gets the Admin role."
-  type        = string
-  default     = null
+variable "admins" {
+  description = "Users and groups that get the Admin role. The identity that runs Terraform is admin anyway; add yourself, or you won't see the workspace in the portal."
+  type = list(object({
+    id   = string # Entra object ID
+    type = string # User or Group
+  }))
+  default = []
 }
 
 # A workspace needs the capacity's Fabric id, which is not its Azure resource id.
@@ -50,13 +53,13 @@ resource "fabric_workspace" "this" {
 }
 
 resource "fabric_workspace_role_assignment" "admins" {
-  count = var.admin_group_id == null ? 0 : 1
+  for_each = { for admin in var.admins : admin.id => admin }
 
   workspace_id = fabric_workspace.this.id
   role         = "Admin"
   principal = {
-    id   = var.admin_group_id
-    type = "Group"
+    id   = each.value.id
+    type = each.value.type
   }
 }
 

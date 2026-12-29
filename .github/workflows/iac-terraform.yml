@@ -69,6 +69,7 @@ jobs:
       RESOURCE_GROUP_NAME: ${{ inputs.resource_group_name }}
       CAPACITY_NAME: ${{ inputs.capacity_name }}
       CAPACITY_ADMINS: ${{ vars.CAPACITY_ADMINS }}
+      WORKSPACE_ADMINS: ${{ vars.WORKSPACE_ADMINS }}
     steps:
       - uses: actions/checkout@v4
 
@@ -85,6 +86,9 @@ jobs:
           # "you@x.com, <object id>" -> ["you@x.com","<object id>"]
           admins=$(jq -R -c 'split(",") | map(gsub("^ +| +$"; "")) | map(select(length > 0))' <<< "$CAPACITY_ADMINS")
           echo "TF_VAR_capacity_admins=$admins" >> "$GITHUB_ENV"
+          # "User:<object id>,Group:<object id>" -> [{"type":"User","id":"<object id>"}, ...]
+          ws_admins=$(jq -R -c 'split(",") | map(gsub("^ +| +$"; "")) | map(select(length > 0)) | map(split(":") | {type: .[0], id: .[1]})' <<< "$WORKSPACE_ADMINS")
+          echo "TF_VAR_workspace_admins=$ws_admins" >> "$GITHUB_ENV"
 
       - name: terraform ${{ inputs.action }}
         run: >

@@ -16,6 +16,8 @@
 #   WORKSPACE_NAME  default <prefix>-<environment>
 #   CAPACITY_NAME   default fc<prefix without hyphens><environment>
 #   LAYERS          default "bronze silver gold"
+#   WORKSPACE_ADMINS  optional: "User:<object id>,Group:<object id>" get the Admin role.
+#                     Running locally you are admin already; a pipeline identity is not you.
 #
 # Signs in through scripts/fab-login.sh: your session locally, OIDC in pipelines.
 
@@ -43,6 +45,12 @@ else
   fab set "/${workspace}.Workspace" -q description \
     -i "Fabric Automation training day: ${environment}. Created with the Fabric CLI." -f
 fi
+
+admins="${WORKSPACE_ADMINS:-}"
+for admin in ${admins//,/ }; do
+  echo "== Admin: $admin"
+  fab acl set "/${workspace}.Workspace" -I "${admin#*:}" -R Admin -f
+done
 
 for layer in $layers; do
   lakehouse="lh_${layer}"

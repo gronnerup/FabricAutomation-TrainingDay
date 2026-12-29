@@ -24,8 +24,8 @@ provider "fabric" {}
 module "workspace" {
   source = "../modules/workspace"
 
-  name           = "${var.prefix}-${var.environment}"
-  description    = "Fabric Automation training day: ${var.environment}. Managed by Terraform (workspaces)."
-  capacity_name  = coalesce(var.capacity_name, "fc${replace(var.prefix, "-", "")}${var.environment}")
-  admin_group_id = var.workspace_admin_group_id
+  name          = "${var.prefix}-${var.environment}"
+  description   = "Fabric Automation training day: ${var.environment}. Managed by Terraform (workspaces)."
+  capacity_name = coalesce(var.capacity_name, "fc${replace(var.prefix, "-", "")}${var.environment}")
+  admins        = var.workspace_admins
 }

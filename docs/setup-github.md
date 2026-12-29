@@ -40,6 +40,7 @@ someone else's fork, gets no access.
 | `WORKSHOP_PREFIX` | `pg` | everything: names become `rg-pg-dev`, `fcpgdev`, `pg-dev` |
 | `AZURE_LOCATION` | `northeurope` | Terraform, Bicep |
 | `CAPACITY_ADMINS` | `you@contoso.com,<object id>` | Terraform, Bicep: comma separated, a UPN for a user, the **object ID** for the app |
+| `WORKSPACE_ADMINS` | `User:<your object id>` | Terraform, Fabric CLI: who gets Admin on the workspaces, `User:` or `Group:` plus an object ID, comma separated. Without it, only the pipeline identity can open them. |
 | `TFSTATE_RESOURCE_GROUP` | `rg-fabric-tfstate` | Terraform |
 | `TFSTATE_STORAGE_ACCOUNT` | `tfstatepg2027` | Terraform |
 | `TFSTATE_CONTAINER` | `tfstate` | Terraform (optional, `tfstate` is the default) |
@@ -55,6 +56,7 @@ gh variable set AZURE_SUBSCRIPTION_ID --body "<subscription id>"
 gh variable set WORKSHOP_PREFIX       --body "pg"
 gh variable set AZURE_LOCATION        --body "northeurope"
 gh variable set CAPACITY_ADMINS       --body "you@contoso.com,<object id>"
+gh variable set WORKSPACE_ADMINS      --body "User:$(az ad signed-in-user show --query id -o tsv)"
 gh variable set TFSTATE_RESOURCE_GROUP  --body "rg-fabric-tfstate"
 gh variable set TFSTATE_STORAGE_ACCOUNT --body "tfstatepg2027"
 ```

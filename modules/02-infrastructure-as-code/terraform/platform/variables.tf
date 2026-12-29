@@ -54,8 +54,16 @@ variable "capacity_admins" {
   default     = []
 }
 
-variable "workspace_admin_group_id" {
-  description = "Optional object ID of an Entra group that becomes Admin on the workspace."
-  type        = string
-  default     = null
+variable "workspace_admins" {
+  description = "Users and groups that become Admin on the workspace, e.g. [{ id = \"<object id>\", type = \"User\" }]."
+  type = list(object({
+    id   = string
+    type = string
+  }))
+  default = []
+
+  validation {
+    condition     = alltrue([for a in var.workspace_admins : contains(["User", "Group"], a.type)])
+    error_message = "type must be User or Group."
+  }
 }

@@ -95,10 +95,10 @@ resource "time_sleep" "capacity_visible_in_fabric" {
 module "workspace" {
   source = "../modules/workspace"
 
-  name           = "${var.prefix}-${var.environment}"
-  description    = "Fabric Automation training day: ${var.environment}. Managed by Terraform (platform)."
-  capacity_name  = azurerm_fabric_capacity.this.name
-  admin_group_id = var.workspace_admin_group_id
+  name          = "${var.prefix}-${var.environment}"
+  description   = "Fabric Automation training day: ${var.environment}. Managed by Terraform (platform)."
+  capacity_name = azurerm_fabric_capacity.this.name
+  admins        = var.workspace_admins
 
   depends_on = [time_sleep.capacity_visible_in_fabric]
 }
