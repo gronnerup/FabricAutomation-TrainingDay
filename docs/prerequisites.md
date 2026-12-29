@@ -120,7 +120,7 @@ sign in with OpenID Connect, and the app trusts their tokens through *federated 
 
    ```bash
    az login
-   SPN_OBJECT_ID=<object id> TFSTATE_STORAGE_ACCOUNT=<unique name, e.g. tfstatepg2027> \
+   APP_CLIENT_ID=<client id> TFSTATE_STORAGE_ACCOUNT=<unique name, e.g. tfstatepg2027> \
      ./scripts/bootstrap-azure.sh
    ```
 

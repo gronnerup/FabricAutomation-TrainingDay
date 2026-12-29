@@ -3,7 +3,7 @@
 # can register resource providers and assign roles on the subscription (Owner, or
 # Contributor + User Access Administrator).
 #
-#   SPN_OBJECT_ID=<object id> TFSTATE_STORAGE_ACCOUNT=<globally unique name> ./scripts/bootstrap-azure.sh
+#   APP_CLIENT_ID=<client id> TFSTATE_STORAGE_ACCOUNT=<globally unique name> ./scripts/bootstrap-azure.sh
 #
 # It does three things, all safe to repeat:
 #   1. registers the Microsoft.Fabric resource provider on the subscription
@@ -14,7 +14,9 @@
 # (scripts/add-federated-credential.sh), not a secret.
 #
 # Inputs:
-#   SPN_OBJECT_ID            required. Entra ID > Enterprise applications > your app > Object ID
+#   APP_CLIENT_ID            required. The app registration's Application (client) ID. The script
+#                            looks up the service principal's object ID, which is the one role
+#                            assignments need (not the object ID on the App registrations page).
 #   TFSTATE_STORAGE_ACCOUNT  required. 3-24 lowercase letters and digits, unique across Azure
 #   TFSTATE_RESOURCE_GROUP   default rg-fabric-tfstate
 #   LOCATION                 default northeurope
@@ -22,13 +24,21 @@
 
 set -euo pipefail
 
-spn="${SPN_OBJECT_ID:?Set SPN_OBJECT_ID}"
+app="${APP_CLIENT_ID:-${SPN_OBJECT_ID:-}}"
+[[ -n "$app" ]] || { echo "Set APP_CLIENT_ID to the app registration's Application (client) ID" >&2; exit 2; }
+# Accepts the client ID or the service principal's object ID and resolves the latter.
+if ! spn="$(az ad sp show --id "$app" --query id -o tsv 2>/dev/null)"; then
+  echo "No service principal found for '$app'." >&2
+  echo "Use the Application (client) ID from App registrations > your app > Overview." >&2
+  exit 1
+fi
 sa="${TFSTATE_STORAGE_ACCOUNT:?Set TFSTATE_STORAGE_ACCOUNT}"
 rg="${TFSTATE_RESOURCE_GROUP:-rg-fabric-tfstate}"
 location="${LOCATION:-northeurope}"
 sub="$(az account show --query id -o tsv)"
 
 echo "Subscription: $(az account show --query name -o tsv) ($sub)"
+echo "Pipeline identity: service principal $spn"
 
 echo "== 1/3 Registering Microsoft.Fabric"
 az provider register --namespace Microsoft.Fabric --wait
@@ -41,7 +51,8 @@ if ! az storage account show --name "$sa" --resource-group "$rg" --output none 2
 fi
 sa_id="$(az storage account show --name "$sa" --resource-group "$rg" --query id -o tsv)"
 # Account key, not --auth-mode login: an Owner has no blob data role by default.
-az storage container create --name tfstate --account-name "$sa" --auth-mode key --output none
+key="$(az storage account keys list --account-name "$sa" --resource-group "$rg" --query '[0].value' -o tsv)"
+az storage container create --name tfstate --account-name "$sa" --account-key "$key" --output none
 
 echo "== 3/3 Role assignments for the pipeline identity"
 assign() { # role scope
