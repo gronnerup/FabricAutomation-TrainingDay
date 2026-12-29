@@ -1,0 +1,65 @@
+# IaC: Bicep. The Azure part only: resource group (new or existing) + capacity for one
+# environment. Bicep stops at the ARM boundary, so follow up with Terraform (scope:
+# workspaces) or the Fabric CLI. Signs in with OIDC: no secrets.
+# Azure DevOps twin: .azure-pipelines/iac-bicep.yml
+name: "IaC: Bicep capacity"
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "what-if shows, deploy builds, delete removes"
+        type: choice
+        options: [what-if, deploy, delete]
+        default: what-if
+      environment:
+        type: choice
+        options: [dev, test, prod]
+        default: dev
+      prefix:
+        description: "Name prefix (blank = variable WORKSHOP_PREFIX)"
+        type: string
+        default: ""
+      resource_group_mode:
+        description: "create a resource group, or use an existing empty one"
+        type: choice
+        options: [create, existing]
+        default: create
+      resource_group_name:
+        description: "Resource group (blank = rg-<prefix>-<env>)"
+        type: string
+        default: ""
+      capacity_sku:
+        type: choice
+        options: [F2, F4, F8]
+        default: F2
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  bicep:
+    name: ${{ inputs.action }} (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    env:
+      PREFIX: ${{ inputs.prefix || vars.WORKSHOP_PREFIX }}
+      LOCATION: ${{ vars.AZURE_LOCATION || 'northeurope' }}
+      CREATE_RESOURCE_GROUP: ${{ inputs.resource_group_mode == 'create' }}
+      RESOURCE_GROUP_NAME: ${{ inputs.resource_group_name }}
+      CAPACITY_SKU: ${{ inputs.capacity_sku }}
+      CAPACITY_ADMINS: ${{ vars.CAPACITY_ADMINS }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: bicep ${{ inputs.action }}
+        run: |
+          if [[ -z "$RESOURCE_GROUP_NAME" ]]; then unset RESOURCE_GROUP_NAME; fi
+          bash modules/02-infrastructure-as-code/bicep/deploy.sh ${{ inputs.action }} ${{ inputs.environment }}

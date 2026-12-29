@@ -1,0 +1,17 @@
+# Copy to terraform.tfvars (git ignores it). Terraform loads it automatically, next to
+# env/<environment>.tfvars which holds what differs per environment.
+
+prefix   = "pg" # your initials: names become rg-pg-dev, fcpgdev, pg-dev
+location = "northeurope"
+
+capacity_admins = [
+  "you@yourtenant.onmicrosoft.com", # a user: UPN
+  # "00000000-0000-0000-0000-000000000000", # a service principal: its OBJECT id (Enterprise applications)
+]
+
+# Deploy into an empty resource group someone made for you, instead of creating one
+# create_resource_group = false
+# resource_group_name   = "rg-fabric-workshop-pg"
+
+# Optional: an Entra group that becomes Admin on the workspace
+# workspace_admin_group_id = "00000000-0000-0000-0000-000000000000"

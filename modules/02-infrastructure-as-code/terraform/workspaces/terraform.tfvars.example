@@ -1,0 +1,12 @@
+# Copy to terraform.tfvars (git ignores it). Terraform loads it automatically, next to
+# env/<environment>.tfvars which holds what differs per environment.
+
+prefix = "pg" # your initials: the workspace becomes pg-dev
+
+# The capacity, exactly as Fabric names it. Find it with: fab ls .capacities
+# A trial capacity looks like "Trial-20270101T120000Z-AbCdEfGhIj".
+# Leave it out to use fc<prefix><environment>, the name the Bicep route creates.
+capacity_name = "Trial-20270101T120000Z-AbCdEfGhIj"
+
+# Optional: an Entra group that becomes Admin on the workspace
+# workspace_admin_group_id = "00000000-0000-0000-0000-000000000000"

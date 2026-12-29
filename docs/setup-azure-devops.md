@@ -1,16 +1,20 @@
 # Setting up Azure DevOps
 
-The pipelines in `.azure-pipelines/` take their credentials from a **service connection** and
-everything else from a **variable group**. Both are named `fabric-automation`.
+The pipelines in `.azure-pipelines/` sign in through a **service connection with workload
+identity federation**. Azure DevOps gives each run a short-lived token, and your app
+registration trusts it. There's no secret anywhere. Non-secret settings come from a
+**variable group**. Both are named `fabric-automation`.
+
+You need the app registration from the
+[prerequisites](prerequisites.md#app-registration-for-the-pipelines).
 
 ## 1. Get the code into Azure DevOps
 
 Either works:
 
-* **Import** this repository: *Repos > Import repository*, with the GitHub URL. You get a copy
-  in Azure Repos.
+* **Import** this repository: *Repos > Import repository*, with the GitHub URL.
 * **Keep the code on GitHub** and point the pipelines at it. When you create a pipeline, pick
-  *GitHub* as the source. Azure DevOps asks to install its GitHub app.
+  *GitHub* as the source.
 
 ## 2. Service connection
 
@@ -19,21 +23,29 @@ Either works:
 | Field | Value |
 | --- | --- |
 | Identity type | **App registration or managed identity (manual)** |
-| Credential | **Secret** |
+| Credential | **Workload identity federation** |
 | Scope level | Subscription |
 | Subscription ID / name | your subscription |
-| Application (client) ID | the service principal's client ID |
-| Client secret | the secret value |
+| Application (client) ID | the app registration's client ID |
 | Tenant ID | your tenant ID |
 | Service connection name | **`fabric-automation`** |
 
-Leave *Grant access permission to all pipelines* unchecked. Azure DevOps asks you to permit the
-pipeline on its first run, which is a useful moment to read what you're permitting.
+Azure DevOps shows an **Issuer** and a **Subject identifier**. Add them to the app registration
+as a federated credential, then finish creating the connection:
 
-**Why a secret, not workload identity federation?** The pipelines hand the service principal to
-Terraform, the Fabric CLI and fabric-cicd through `addSpnToEnvironment`. With a secret that is
-one setting. Federation works too (see *Going further*), but every tool then needs its own
-token-exchange settings, which is a detour on day one.
+```bash
+az login
+./scripts/add-federated-credential.sh <app client id> ado "<issuer>" "<subject identifier>"
+```
+
+Or in the portal: *App registrations > your app > Certificates & secrets > Federated credentials >
+Add credential*, scenario **Other issuer**.
+
+Then note the connection's **ID**. Open the service connection, and the ID is the `resourceId=`
+part of the URL. Terraform needs it to fetch fresh tokens during a run.
+
+Leave *Grant access permission to all pipelines* unchecked. Azure DevOps asks on the first run,
+which is a good moment to read what you're allowing.
 
 ## 3. Variable group
 
@@ -41,38 +53,37 @@ token-exchange settings, which is a detour on day one.
 
 | Variable | Example |
 | --- | --- |
+| `AZURE_SERVICE_CONNECTION_ID` | the ID from step 2 |
 | `WORKSHOP_PREFIX` | `pg` |
 | `AZURE_LOCATION` | `northeurope` |
-| `CAPACITY_ADMINS` | `you@contoso.com,<spn object id>` |
+| `CAPACITY_ADMINS` | `you@contoso.com,<object id>` |
 | `TFSTATE_RESOURCE_GROUP` | `rg-fabric-tfstate` |
 | `TFSTATE_STORAGE_ACCOUNT` | `tfstatepg2027` |
 | `TFSTATE_CONTAINER` | `tfstate` |
 
-These are the same names as the GitHub variables, so the scripts read them the same way on
-both platforms. None of them is secret. The secret lives in the service connection.
+These match the GitHub variable names, so the scripts read them the same way on both platforms.
+None is secret. Client and tenant ID come from the service connection itself.
 
 ## 4. Create the pipelines
 
-For each file in `.azure-pipelines/`:
-*Pipelines > New pipeline > (your repo) > Existing Azure Pipelines YAML file > pick the file >
-Save* (not Run). Then rename it to match the file:
+For each file in `.azure-pipelines/`: *Pipelines > New pipeline > (your repo) > Existing Azure
+Pipelines YAML file > pick the file > Save* (not Run). Then rename it:
 
-| File | Suggested name |
+| File | Name |
 | --- | --- |
-| `foundations-terraform.yml` | Foundations - Terraform |
-| `foundations-arm.yml` | Foundations - ARM capacity |
-| `foundations-fabric-cli.yml` | Foundations - medallion with Fabric CLI |
-| `foundations-fabric-cicd.yml` | Foundations - medallion with fabric-cicd |
+| `iac-terraform.yml` | IaC - Terraform |
+| `iac-bicep.yml` | IaC - Bicep capacity |
+| `iac-fabric-cli.yml` | IaC - medallion with Fabric CLI |
+| `iac-fabric-cicd.yml` | IaC - medallion with fabric-cicd |
 
-Or all at once with the
-[Azure DevOps CLI extension](https://learn.microsoft.com/azure/devops/cli/):
+Or all at once with the [Azure DevOps CLI extension](https://learn.microsoft.com/azure/devops/cli/):
 
 ```bash
 az extension add --name azure-devops
 az devops configure --defaults organization=https://dev.azure.com/<org> project=<project>
 
-for f in terraform arm fabric-cli fabric-cicd; do
-  az pipelines create --name "foundations-$f" --yaml-path ".azure-pipelines/foundations-$f.yml" \
+for f in terraform bicep fabric-cli fabric-cicd; do
+  az pipelines create --name "iac-$f" --yaml-path ".azure-pipelines/iac-$f.yml" \
     --repository <repo> --repository-type tfsgit --branch main --skip-first-run
 done
 ```
@@ -83,10 +94,21 @@ done
 **prefix** blank to use `WORKSHOP_PREFIX`. The first run asks you to **permit** the service
 connection and the variable group.
 
+## How the sign-in works
+
+Every pipeline signs in with an `AzureCLI@2` step on the `fabric-automation` connection.
+`addSpnToEnvironment: true` gives the script the app's client ID, the tenant ID and an OIDC
+`idToken`. Then:
+
+* **Terraform:** `ARM_USE_OIDC` and `FABRIC_USE_OIDC`, with the service connection ID and
+  `System.AccessToken`, let both providers and the state backend fetch fresh tokens.
+* **Bicep:** `az` is already signed in.
+* **Fabric CLI and `fab deploy`:** `scripts/fab-login.sh` passes the `idToken` to
+  `fab auth login --federated-token`.
+
 ## Going further
 
-* **Approvals.** Add an *Approvals and checks* rule on the service connection. Every pipeline
-  that uses it now waits for a reviewer.
-* **Workload identity federation.** Create the service connection with *Workload identity
-  federation* instead of a secret, and use `ARM_USE_OIDC` / `FABRIC_USE_OIDC` with the
-  `idToken` that `addSpnToEnvironment` exposes.
+* **Approvals.** Add *Approvals and checks* to the service connection, or create one connection
+  per environment and gate prod.
+* **One identity per environment.** A separate app registration, and service connection, for
+  prod, with only prod's roles.

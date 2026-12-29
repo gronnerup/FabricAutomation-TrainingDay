@@ -1,42 +1,56 @@
-# Fabric Automation: Training Day
+# From Chaos to Confidence: Automating Microsoft Fabric at Scale
 
-Labs, demos and sample code for the **Fabric Automation** training day by
-[Erwin de Kreuk](https://github.com/edkreuk) and [Peer Grønnerup](https://github.com/gronnerup),
-first run at **Fabric February 2027 in Oslo**.
+Labs, demos and sample code for the full-day training by
+[Erwin de Kreuk](https://github.com/edkreuk) and [Peer Grønnerup](https://github.com/gronnerup)
+at **Fabric February 2027 in Oslo**.
 
-Over the day you build a Microsoft Fabric data platform without clicking through the portal.
-You start with the ground it stands on and work your way up: infrastructure as code, a
-medallion architecture, metadata-driven integration and a release flow from dev to production.
+Over the day you build a Microsoft Fabric data platform without clicking through the portal:
+the ground it stands on, a medallion architecture, metadata-driven engineering, and a release
+flow from dev to production.
 
-> **What we demo is what you run.** Every demo on stage uses the code and pipelines in this
-> repository. The presenters run them from a private copy that differs only in its secrets and
-> settings, never in its files. If it works on stage, it works for you.
+> **What we demo is what you run.** Every demo uses the code and pipelines in this repository.
+> We run them from a private copy that differs only in its settings, never in its files.
 
 ---
 
 ## Before the day
 
-Work through **[the prerequisites](docs/prerequisites.md)** before you arrive. A Fabric tenant,
-an Azure subscription and a service principal take ten minutes at home and an hour on
-conference wifi.
+Do the core track of the **[prerequisites](docs/prerequisites.md)**: a handful of tools and a
+Fabric capacity (a trial works). The extended track, with Azure and pipelines, is optional.
 
 ---
 
-## The day
+## Agenda
 
-| # | Module | You will | Lab |
-| --- | --- | --- | --- |
-| 01 | [Foundations: infrastructure as code](modules/01-foundations/README.md) | Build resource groups, a capacity and workspaces with Terraform or ARM. Then fill them with a medallion architecture, once with the Fabric CLI and once with fabric-cicd. | [Lab 1](modules/01-foundations/lab.md) |
-| | *More modules are added as the agenda is finalised.* | | |
+| Time | Session | Module |
+| --- | --- | --- |
+| | **Morning, part 1: Build the Foundation** | |
+| 09:00 | Welcome, introduction and why automation matters | [01 Why automate](modules/01-why-automate/README.md) |
+| 09:20 | Architecting for scale | slides |
+| 09:40 | Infrastructure as code | [02 Infrastructure as code](modules/02-infrastructure-as-code/README.md) |
+| 10:00 | Open-source automation frameworks | [03 Frameworks](modules/03-frameworks/README.md) |
+| 10:30 | *Coffee* | |
+| | **Morning, part 2: Collaborate at Scale** | |
+| 11:00 | Architecting for collaboration · Git and automating ways of working | [04 Ways of working](modules/04-ways-of-working/README.md) |
+| 11:40 | **Lab 1** | [Infrastructure as code lab](modules/02-infrastructure-as-code/lab.md) |
+| 12:00 | *Lunch* | |
+| | **Afternoon, part 3: Engineering with Confidence** | |
+| 13:00 | Data engineering at scale | [05 Data engineering](modules/05-data-engineering/README.md) |
+| 13:40 | **Lab 2** | |
+| 14:00 | *Coffee* | |
+| | **Afternoon, part 4: Deploy at Scale** | |
+| 14:30 | Deployment strategies · Automating enterprise deployment | [06 Deployment](modules/06-deployment/README.md) |
+| 15:20 | Automation tips and tricks | [07 Tips and tricks](modules/07-tips-and-tricks/README.md) |
+| 15:40 | Wrap-up and key takeaways | |
 
 Each module folder has the same shape:
 
 ```
 modules/<nn>-<name>/
 ├── README.md     what the module covers and how the pieces fit together
-├── lab.md        the exercises: task first, solution folded away
-├── demo.md       what the presenters show, in order, so you can replay it later
-└── <tool>/       the sample code: one folder per tool, runnable on its own
+├── lab.md        the exercises: a core track for the lab slot, an extended track for later
+├── demo.md       what we show, in order, so you can replay it
+└── <tool>/       the sample code, one folder per tool, runnable on its own
 ```
 
 ---
@@ -47,35 +61,36 @@ modules/<nn>-<name>/
 ├── .github/workflows/     GitHub Actions
 ├── .azure-pipelines/      the same pipelines for Azure DevOps
 ├── docs/                  prerequisites and pipeline setup
-├── modules/               one folder per module of the day
-├── scripts/               one-time setup helpers
+├── modules/               one folder per session
+├── scripts/               one-time setup and shared helpers
 └── requirements.txt       pinned Python packages (Fabric CLI, fabric-cicd)
 ```
 
-**Every pipeline exists twice,** once for GitHub Actions and once for Azure DevOps, with the
-same name and the same inputs. Use whichever your organisation uses.
+**Every pipeline exists twice,** for GitHub Actions and for Azure DevOps, with the same name and
+the same inputs. Use whichever your organisation uses.
 
-**Pipelines are thin.** They sign in, map their inputs to environment variables and call a
+**Pipelines are thin.** They sign in, map their inputs to environment variables, and call a
 script in the module folder. The logic lives in that script, once, and you can run it on your
-own laptop with exactly the same result. When a pipeline fails, run its script locally.
+laptop with the same result. When a pipeline fails, run its script locally.
 
-Setting up the pipelines:
+**No secrets.** Pipelines sign in with OpenID Connect (workload identity federation). On your
+laptop, the scripts use your own `az login` and `fab auth login`.
 
-* [GitHub Actions](docs/setup-github.md)
-* [Azure DevOps](docs/setup-azure-devops.md)
-* [Running from your own copy](docs/your-own-copy.md): forks, private mirrors and how the presenters run their demos
+* [Setting up GitHub Actions](docs/setup-github.md)
+* [Setting up Azure DevOps](docs/setup-azure-devops.md)
+* [Running from your own copy](docs/your-own-copy.md): forks, and how we run our demos
 
 ---
 
 ## Frameworks we use
 
-These are separate open-source projects. We use them during the day, but they are not copied
-into this repository. Download them from their own home, where they are maintained.
+Separate open-source projects. We use them during the day, but they aren't copied in here:
+download them from their own home, where they're maintained.
 
 | | |
 | --- | --- |
-| **[FMD Framework](https://github.com/edkreuk/FMD_FRAMEWORK)** | Erwin's Fabric Metadata-Driven framework: metadata as the control plane for ingestion and processing. [Documentation](https://github.com/edkreuk/FMD_FRAMEWORK_DOCUMENTATION). |
-| **[FabricOps](https://github.com/gronnerup/FabricOps)** | Peer's infrastructure-as-code and ways-of-working accelerator: a recipe describes the platform, feature branches get their own workspaces, and fabric-cicd deploys through environments. |
+| **[FMD Framework](https://github.com/edkreuk/FMD_FRAMEWORK)** | Erwin's Fabric Metadata-Driven framework. [Documentation](https://github.com/edkreuk/FMD_FRAMEWORK_DOCUMENTATION). |
+| **[FabricOps](https://github.com/gronnerup/FabricOps)** | Peer's infrastructure-as-code and ways-of-working accelerator for Fabric. |
 
 ---
 
@@ -86,9 +101,9 @@ The previous version of this workshop lives at
 
 ## Disclaimer
 
-The code is for learning. It creates Azure resources that cost money while they exist: a
+The code is for learning. It can create Azure resources that cost money while they exist: a
 Fabric F2 capacity bills by the hour until you pause or delete it. Every lab ends with a
-clean-up step. Please do it.
+clean-up step.
 
 ## License
 

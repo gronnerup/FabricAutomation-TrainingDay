@@ -1,0 +1,55 @@
+# IaC: a medallion (three lakehouses) with the Fabric CLI, command by command.
+# Signs in with OIDC: no secrets. Azure DevOps twin: .azure-pipelines/iac-fabric-cli.yml
+name: "IaC: medallion with Fabric CLI"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Picks the capacity fc<prefix><env> for a new workspace"
+        type: choice
+        options: [dev, test, prod]
+        default: dev
+      prefix:
+        description: "Name prefix (blank = variable WORKSHOP_PREFIX)"
+        type: string
+        default: ""
+      workspace_name:
+        description: "Workspace (blank = <prefix>-cli, created if missing)"
+        type: string
+        default: ""
+      capacity_name:
+        description: "Capacity for a new workspace (blank = fc<prefix><env>)"
+        type: string
+        default: ""
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  medallion:
+    runs-on: ubuntu-latest
+    env:
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      PREFIX: ${{ inputs.prefix || vars.WORKSHOP_PREFIX }}
+      ENVIRONMENT: ${{ inputs.environment }}
+      WORKSPACE_NAME: ${{ inputs.workspace_name }}
+      CAPACITY_NAME: ${{ inputs.capacity_name }}
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the Fabric CLI
+        run: pip install -r requirements.txt
+
+      - name: Create the medallion
+        run: |
+          if [[ -z "$WORKSPACE_NAME" ]]; then unset WORKSPACE_NAME; fi
+          if [[ -z "$CAPACITY_NAME" ]]; then unset CAPACITY_NAME; fi
+          bash modules/02-infrastructure-as-code/fabric-cli/create-medallion.sh

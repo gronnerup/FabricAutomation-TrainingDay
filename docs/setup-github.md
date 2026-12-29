@@ -1,33 +1,32 @@
 # Setting up GitHub Actions
 
-The workflows in `.github/workflows/` read **secrets** for credentials and **variables** for
-everything else. Nothing tenant-specific is committed, so a fork runs as soon as you've filled
-these in.
+The workflows in `.github/workflows/` sign in with **OpenID Connect**. GitHub gives each run a
+short-lived token, and your app registration trusts it through a federated credential. There
+are **no secrets** to configure: everything below is a plain repository variable.
+
+You need the app registration from the
+[prerequisites](prerequisites.md#app-registration-for-the-pipelines).
 
 ## 1. Fork the repository
 
 **Fork** at the top of the repository page. On your fork, open **Actions** and enable workflows.
 GitHub disables them on forks until you say so.
 
-## 2. Secrets
+## 2. Trust your fork
 
-*Settings > Secrets and variables > Actions > Secrets > New repository secret*
-
-| Secret | Value |
-| --- | --- |
-| `AZURE_TENANT_ID` | Tenant ID |
-| `AZURE_CLIENT_ID` | Application (client) ID of the service principal |
-| `AZURE_CLIENT_SECRET` | The client secret value |
-| `AZURE_SUBSCRIPTION_ID` | Subscription for the capacity and the Terraform state |
-
-Or from the terminal, with the [GitHub CLI](https://cli.github.com/):
+Add a federated credential to the app registration for your fork's `main` branch:
 
 ```bash
-gh secret set AZURE_TENANT_ID       --body "<tenant id>"
-gh secret set AZURE_CLIENT_ID       --body "<client id>"
-gh secret set AZURE_CLIENT_SECRET   # prompts, so the secret stays out of your shell history
-gh secret set AZURE_SUBSCRIPTION_ID --body "<subscription id>"
+az login
+./scripts/add-federated-credential.sh <app client id> github <your-github-user>/FabricAutomation-TrainingDay main
 ```
+
+Or in the portal: *App registrations > your app > Certificates & secrets > Federated credentials >
+Add credential*, scenario **GitHub Actions deploying Azure resources**, entity type **Branch**,
+branch `main`.
+
+The credential trusts exactly that repository and branch. A workflow on another branch, or in
+someone else's fork, gets no access.
 
 ## 3. Variables
 
@@ -35,41 +34,56 @@ gh secret set AZURE_SUBSCRIPTION_ID --body "<subscription id>"
 
 | Variable | Example | Used by |
 | --- | --- | --- |
-| `WORKSHOP_PREFIX` | `pg` | everything: names become `rg-pg`, `fcpg`, `pg-dev`, `pg-test`, `pg-cli` |
-| `AZURE_LOCATION` | `northeurope` | ARM, Terraform |
-| `CAPACITY_ADMINS` | `you@contoso.com,<spn object id>` | ARM, Terraform: comma separated, a UPN for a user, the **object ID** for the service principal |
+| `AZURE_CLIENT_ID` | `00000000-…` | everything: the app registration's client ID |
+| `AZURE_TENANT_ID` | `00000000-…` | everything |
+| `AZURE_SUBSCRIPTION_ID` | `00000000-…` | Terraform, Bicep |
+| `WORKSHOP_PREFIX` | `pg` | everything: names become `rg-pg-dev`, `fcpgdev`, `pg-dev` |
+| `AZURE_LOCATION` | `northeurope` | Terraform, Bicep |
+| `CAPACITY_ADMINS` | `you@contoso.com,<object id>` | Terraform, Bicep: comma separated, a UPN for a user, the **object ID** for the app |
 | `TFSTATE_RESOURCE_GROUP` | `rg-fabric-tfstate` | Terraform |
 | `TFSTATE_STORAGE_ACCOUNT` | `tfstatepg2027` | Terraform |
 | `TFSTATE_CONTAINER` | `tfstate` | Terraform (optional, `tfstate` is the default) |
 
-`scripts/bootstrap-azure.sh` prints the three `TFSTATE_*` values when it finishes.
+None of these is a secret. A client ID without a secret or a trusted token opens nothing.
+
+With the [GitHub CLI](https://cli.github.com/):
 
 ```bash
-gh variable set WORKSHOP_PREFIX --body "pg"
-gh variable set AZURE_LOCATION  --body "northeurope"
-gh variable set CAPACITY_ADMINS --body "you@contoso.com,00000000-0000-0000-0000-000000000000"
+gh variable set AZURE_CLIENT_ID       --body "<client id>"
+gh variable set AZURE_TENANT_ID       --body "<tenant id>"
+gh variable set AZURE_SUBSCRIPTION_ID --body "<subscription id>"
+gh variable set WORKSHOP_PREFIX       --body "pg"
+gh variable set AZURE_LOCATION        --body "northeurope"
+gh variable set CAPACITY_ADMINS       --body "you@contoso.com,<object id>"
 gh variable set TFSTATE_RESOURCE_GROUP  --body "rg-fabric-tfstate"
 gh variable set TFSTATE_STORAGE_ACCOUNT --body "tfstatepg2027"
 ```
 
 ## 4. Run a workflow
 
-*Actions > pick a workflow > Run workflow.* Every workflow is manual (`workflow_dispatch`) and
-asks for its inputs. Leave **prefix** blank to use `WORKSHOP_PREFIX`.
-
-Or from the terminal:
+*Actions > pick a workflow > Run workflow.* Every workflow is manual and asks for its inputs.
+Leave **prefix** blank to use `WORKSHOP_PREFIX`.
 
 ```bash
-gh workflow run "Foundations: Terraform" -f action=plan
+gh workflow run "IaC: Terraform" -f action=plan -f environment=dev -f scope=platform
 gh run watch
 ```
 
+## How the sign-in works
+
+Each workflow has `permissions: id-token: write`, which lets the job ask GitHub for an OIDC
+token. Then:
+
+* **Terraform:** `ARM_USE_OIDC` and `FABRIC_USE_OIDC` tell both providers and the state backend
+  to fetch and exchange tokens themselves.
+* **Bicep:** `azure/login` signs `az` in with the token.
+* **Fabric CLI and `fab deploy`:** `scripts/fab-login.sh` fetches a token and runs
+  `fab auth login --federated-token`.
+
 ## Going further
 
-* **Environments with approvals.** Put the secrets in a GitHub *environment* instead of the
-  repository, add a required reviewer, and add `environment: <name>` to the job. Now nobody
-  applies Terraform without a second pair of eyes.
-* **No secret at all.** Swap the client secret for
-  [OpenID Connect](https://docs.github.com/actions/security-for-github-actions/security-hardening-your-deployments/configuring-openid-connect-in-azure):
-  a federated credential on the app registration, `permissions: id-token: write` in the workflow,
-  and `ARM_USE_OIDC` / `FABRIC_USE_OIDC` for Terraform.
+* **Environments with approvals.** Create GitHub environments `dev`, `test` and `prod`, add a
+  required reviewer to `prod`, set `environment: ${{ inputs.environment }}` on the job, and
+  change the federated credential's entity type to *Environment*. Now the identity only works
+  from an approved prod run.
+* **One identity per environment.** Give prod its own app registration with only prod's roles.

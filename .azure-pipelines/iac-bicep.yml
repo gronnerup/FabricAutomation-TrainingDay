@@ -1,0 +1,68 @@
+# IaC: Bicep. The Azure part only: resource group (new or existing) + capacity for one
+# environment. Bicep stops at the ARM boundary, so follow up with Terraform (scope:
+# workspaces) or the Fabric CLI. Signs in with workload identity federation: no secrets.
+# GitHub twin: .github/workflows/iac-bicep.yml
+
+name: "IaC - Bicep capacity $(Date:yyyyMMdd).$(Rev:r)"
+
+trigger: none
+pr: none
+
+parameters:
+  - name: action
+    displayName: "what-if shows, deploy builds, delete removes"
+    type: string
+    default: what-if
+    values: [what-if, deploy, delete]
+  - name: environment
+    displayName: Environment
+    type: string
+    default: dev
+    values: [dev, test, prod]
+  - name: prefix
+    displayName: "Name prefix (blank = WORKSHOP_PREFIX)"
+    type: string
+    default: " "
+  - name: resourceGroupMode
+    displayName: "Create a resource group, or use an existing empty one"
+    type: string
+    default: create
+    values: [create, existing]
+  - name: resourceGroupName
+    displayName: "Resource group (blank = rg-<prefix>-<env>)"
+    type: string
+    default: " "
+  - name: capacitySku
+    displayName: Capacity SKU
+    type: string
+    default: F2
+    values: [F2, F4, F8]
+
+variables:
+  - group: fabric-automation
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - checkout: self
+
+  - task: AzureCLI@2
+    displayName: bicep ${{ parameters.action }} (${{ parameters.environment }})
+    inputs:
+      azureSubscription: fabric-automation # AzureCLI@2 signs az in with it; deploy.sh uses that session
+      scriptType: bash
+      scriptLocation: inlineScript
+      inlineScript: |
+        set -euo pipefail
+        trim() { echo "$1" | xargs; }
+
+        prefix="$(trim '${{ parameters.prefix }}')"
+        export PREFIX="${prefix:-${WORKSHOP_PREFIX:-}}"
+        export LOCATION="${AZURE_LOCATION:-northeurope}"
+        export CREATE_RESOURCE_GROUP="${{ lower(eq(parameters.resourceGroupMode, 'create')) }}"
+        export CAPACITY_SKU="${{ parameters.capacitySku }}"
+        rg="$(trim '${{ parameters.resourceGroupName }}')"
+        if [[ -n "$rg" ]]; then export RESOURCE_GROUP_NAME="$rg"; fi
+
+        bash modules/02-infrastructure-as-code/bicep/deploy.sh ${{ parameters.action }} ${{ parameters.environment }}

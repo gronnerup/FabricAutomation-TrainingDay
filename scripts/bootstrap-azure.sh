@@ -8,7 +8,10 @@
 # It does three things, all safe to repeat:
 #   1. registers the Microsoft.Fabric resource provider on the subscription
 #   2. creates a storage account for Terraform state (only the pipelines need it)
-#   3. gives the service principal Contributor on the subscription and blob access to the state
+#   3. gives the pipeline identity Contributor on the subscription and blob access to the state
+#
+# The pipeline identity is an app registration that signs in with federated credentials
+# (scripts/add-federated-credential.sh), not a secret.
 #
 # Inputs:
 #   SPN_OBJECT_ID            required. Entra ID > Enterprise applications > your app > Object ID
@@ -37,9 +40,10 @@ if ! az storage account show --name "$sa" --resource-group "$rg" --output none 2
     --sku Standard_LRS --min-tls-version TLS1_2 --allow-blob-public-access false --output none
 fi
 sa_id="$(az storage account show --name "$sa" --resource-group "$rg" --query id -o tsv)"
-az storage container create --name tfstate --account-name "$sa" --auth-mode login --output none
+# Account key, not --auth-mode login: an Owner has no blob data role by default.
+az storage container create --name tfstate --account-name "$sa" --auth-mode key --output none
 
-echo "== 3/3 Role assignments for the service principal"
+echo "== 3/3 Role assignments for the pipeline identity"
 assign() { # role scope
   if [[ -z "$(az role assignment list --assignee "$spn" --role "$1" --scope "$2" --query '[0].id' -o tsv)" ]]; then
     az role assignment create --assignee-object-id "$spn" --assignee-principal-type ServicePrincipal \

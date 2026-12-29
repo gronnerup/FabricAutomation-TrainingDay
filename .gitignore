@@ -11,7 +11,8 @@ credentials*.json
 *.tfstate.*
 tfplan
 crash.log
-backend_pipeline.tf
+backend_override.tf
+state/
 
 # Python
 __pycache__/

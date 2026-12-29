@@ -1,0 +1,27 @@
+# Deployment config for `fab deploy`, which hands it to fabric-cicd.
+# https://microsoft.github.io/fabric-cicd/latest/how_to/config_deployment/
+#
+#   fab deploy --config config.yml --target_env dev
+#
+# The workspace names below are placeholders. deploy.sh replaces them with
+# <prefix>-<environment> at run time (config_override), so nothing personal is committed.
+
+core:
+  workspace:
+    dev: workshop-dev
+    test: workshop-test
+    prod: workshop-prod
+  repository_directory: workspace # relative to this file
+  item_types_in_scope:
+    - Lakehouse
+    - VariableLibrary
+    - Notebook
+  parameter: workspace/parameter.yml
+
+unpublish:
+  # Items removed from the folder are removed from the workspace, so the workspace mirrors
+  # git. Lakehouses are never deleted by default: data outlives a deployment.
+  skip:
+    dev: false
+    test: false
+    prod: false

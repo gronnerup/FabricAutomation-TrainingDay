@@ -1,0 +1,44 @@
+# IaC: a medallion deployed with `fab deploy` (fabric-cicd) from the folder
+# modules/02-infrastructure-as-code/fabric-cicd/workspace into <prefix>-<env>, the
+# workspace Terraform created. Signs in with OIDC: no secrets.
+# Azure DevOps twin: .azure-pipelines/iac-fabric-cicd.yml
+name: "IaC: medallion with fabric-cicd"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target workspace <prefix>-<env>"
+        type: choice
+        options: [dev, test, prod]
+        default: dev
+      prefix:
+        description: "Name prefix (blank = variable WORKSHOP_PREFIX)"
+        type: string
+        default: ""
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    name: deploy to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    env:
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      PREFIX: ${{ inputs.prefix || vars.WORKSHOP_PREFIX }}
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the Fabric CLI
+        run: pip install -r requirements.txt
+
+      - name: fab deploy
+        run: bash modules/02-infrastructure-as-code/fabric-cicd/deploy.sh ${{ inputs.environment }}

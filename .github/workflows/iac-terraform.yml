@@ -1,0 +1,88 @@
+# IaC: Terraform. One environment per run: same code, separate state.
+#   scope platform:   resource group (new or existing) + capacity + workspace <prefix>-<env>
+#   scope workspaces: workspace <prefix>-<env> on an existing capacity (Bicep, trial, admin)
+# Signs in with OIDC: no secrets. Azure DevOps twin: .azure-pipelines/iac-terraform.yml
+name: "IaC: Terraform"
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "plan shows, apply builds, destroy removes"
+        type: choice
+        options: [plan, apply, destroy]
+        default: plan
+      environment:
+        type: choice
+        options: [dev, test, prod]
+        default: dev
+      scope:
+        description: "platform = Azure + Fabric, workspaces = Fabric only on an existing capacity"
+        type: choice
+        options: [platform, workspaces]
+        default: platform
+      prefix:
+        description: "Name prefix (blank = variable WORKSHOP_PREFIX)"
+        type: string
+        default: ""
+      resource_group_mode:
+        description: "platform: create a resource group, or use an existing empty one"
+        type: choice
+        options: [create, existing]
+        default: create
+      resource_group_name:
+        description: "platform: resource group (blank = rg-<prefix>-<env>)"
+        type: string
+        default: ""
+      capacity_name:
+        description: "workspaces: existing capacity (blank = fc<prefix><env>)"
+        type: string
+        default: ""
+
+permissions:
+  id-token: write # lets the job request an OIDC token for Entra ID
+  contents: read
+
+jobs:
+  terraform:
+    name: ${{ inputs.action }} ${{ inputs.scope }} (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    env:
+      # Both providers and the state backend exchange the GitHub OIDC token for Entra tokens.
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      FABRIC_USE_OIDC: "true"
+      FABRIC_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      FABRIC_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      TFSTATE_RESOURCE_GROUP: ${{ vars.TFSTATE_RESOURCE_GROUP }}
+      TFSTATE_STORAGE_ACCOUNT: ${{ vars.TFSTATE_STORAGE_ACCOUNT }}
+      TFSTATE_CONTAINER: ${{ vars.TFSTATE_CONTAINER || 'tfstate' }}
+      TF_VAR_prefix: ${{ inputs.prefix || vars.WORKSHOP_PREFIX }}
+      TF_VAR_location: ${{ vars.AZURE_LOCATION || 'northeurope' }}
+      TF_VAR_create_resource_group: ${{ inputs.resource_group_mode == 'create' }}
+      RESOURCE_GROUP_NAME: ${{ inputs.resource_group_name }}
+      CAPACITY_NAME: ${{ inputs.capacity_name }}
+      CAPACITY_ADMINS: ${{ vars.CAPACITY_ADMINS }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.3
+          terraform_wrapper: false
+
+      - name: Map inputs to Terraform variables
+        run: |
+          # Blank inputs stay unset, so Terraform's defaults apply.
+          if [[ -n "$RESOURCE_GROUP_NAME" ]]; then echo "TF_VAR_resource_group_name=$RESOURCE_GROUP_NAME" >> "$GITHUB_ENV"; fi
+          if [[ -n "$CAPACITY_NAME" ]]; then echo "TF_VAR_capacity_name=$CAPACITY_NAME" >> "$GITHUB_ENV"; fi
+          # "you@x.com, <object id>" -> ["you@x.com","<object id>"]
+          admins=$(jq -R -c 'split(",") | map(gsub("^ +| +$"; "")) | map(select(length > 0))' <<< "$CAPACITY_ADMINS")
+          echo "TF_VAR_capacity_admins=$admins" >> "$GITHUB_ENV"
+
+      - name: terraform ${{ inputs.action }}
+        run: >
+          bash modules/02-infrastructure-as-code/terraform/run.sh
+          ${{ inputs.scope }} ${{ inputs.action }} ${{ inputs.environment }}

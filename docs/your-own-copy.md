@@ -1,12 +1,12 @@
 # Running from your own copy
 
-The pipelines need credentials, and credentials don't belong in a public repository. So
-everybody, the presenters included, runs the material from a copy of their own.
+The pipelines need settings that belong to you: your identity, your subscription, your
+prefix. So everybody, the presenters included, runs the material from a copy of their own.
 
 ## The rule that keeps demos and labs in step
 
 **A copy differs in its settings, never in its files.** Everything tenant-specific comes from
-pipeline secrets and variables (or, locally, from git-ignored files like `terraform.tfvars`).
+pipeline variables (or, locally, from git-ignored files like `terraform.tfvars`).
 That is why the demo on stage and the lab on your laptop run identical code. If you find
 yourself editing a file to make it work in your tenant, that file has a value in it that should
 have been an input. Please open an issue.
@@ -55,9 +55,9 @@ git push -u origin main
 git push ado main
 ```
 
-Then configure secrets and variables on the private repository ([GitHub](setup-github.md)) and
-the service connection and variable group in the Azure DevOps project
-([Azure DevOps](setup-azure-devops.md)).
+Then configure the private repository's variables and a federated credential for it
+([GitHub](setup-github.md)), and the service connection and variable group in the Azure DevOps
+project ([Azure DevOps](setup-azure-devops.md)).
 
 **Day to day:** change the material in the public repository, then bring it across:
 

@@ -1,0 +1,68 @@
+# IaC: a medallion (three lakehouses) with the Fabric CLI, command by command.
+# Signs in with workload identity federation: no secrets.
+# GitHub twin: .github/workflows/iac-fabric-cli.yml
+
+name: "IaC - medallion with Fabric CLI $(Date:yyyyMMdd).$(Rev:r)"
+
+trigger: none
+pr: none
+
+parameters:
+  - name: environment
+    displayName: "Picks the capacity fc<prefix><env> for a new workspace"
+    type: string
+    default: dev
+    values: [dev, test, prod]
+  - name: prefix
+    displayName: "Name prefix (blank = WORKSHOP_PREFIX)"
+    type: string
+    default: " "
+  - name: workspaceName
+    displayName: "Workspace (blank = <prefix>-cli, created if missing)"
+    type: string
+    default: " "
+  - name: capacityName
+    displayName: "Capacity for a new workspace (blank = fc<prefix><env>)"
+    type: string
+    default: " "
+
+variables:
+  - group: fabric-automation
+  - name: PYTHONIOENCODING
+    value: utf-8
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - checkout: self
+
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: "3.12"
+
+  - script: pip install -r requirements.txt
+    displayName: Install the Fabric CLI
+
+  - task: AzureCLI@2
+    displayName: Create the medallion
+    inputs:
+      azureSubscription: fabric-automation
+      scriptType: bash
+      scriptLocation: inlineScript
+      addSpnToEnvironment: true # exposes servicePrincipalId, tenantId and the OIDC idToken
+      inlineScript: |
+        set -euo pipefail
+        trim() { echo "$1" | xargs; }
+
+        export AZURE_CLIENT_ID="$servicePrincipalId" AZURE_TENANT_ID="$tenantId" AZURE_FEDERATED_TOKEN="$idToken"
+
+        prefix="$(trim '${{ parameters.prefix }}')"
+        export PREFIX="${prefix:-${WORKSHOP_PREFIX:-}}"
+        export ENVIRONMENT="${{ parameters.environment }}"
+        ws="$(trim '${{ parameters.workspaceName }}')"
+        if [[ -n "$ws" ]]; then export WORKSPACE_NAME="$ws"; fi
+        cap="$(trim '${{ parameters.capacityName }}')"
+        if [[ -n "$cap" ]]; then export CAPACITY_NAME="$cap"; fi
+
+        bash modules/02-infrastructure-as-code/fabric-cli/create-medallion.sh
