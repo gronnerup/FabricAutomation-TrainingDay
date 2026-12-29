@@ -50,7 +50,7 @@ case "$platform" in
   ado)
     issuer="${3:?issuer, shown on the service connection}"
     subject="${4:?subject identifier, shown on the service connection}"
-    add "ado-$(echo "$subject" | tr -c 'a-zA-Z0-9-' '-' | tail -c 100)" "$issuer" "$subject"
+    add "ado-$(printf '%s' "$subject" | tr -c 'a-zA-Z0-9-' '-' | tail -c 100)" "$issuer" "$subject"
     ;;
   *)
     echo "platform must be github or ado" >&2; exit 2 ;;
