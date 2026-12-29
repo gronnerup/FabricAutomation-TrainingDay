@@ -8,7 +8,7 @@
     },
     {
       "name": "sample_rows",
-      "value": "10000"
+      "value": 10000
     }
   ]
 }
