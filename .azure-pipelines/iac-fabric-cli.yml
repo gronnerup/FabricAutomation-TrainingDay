@@ -9,6 +9,11 @@ trigger: none
 pr: none
 
 parameters:
+  - name: action
+    displayName: "create builds the workspace and lakehouses, remove deletes the workspace"
+    type: string
+    default: create
+    values: [create, remove]
   - name: environment
     displayName: "Workspace <prefix>-<env> on capacity fc<prefix><env>"
     type: string
@@ -39,7 +44,7 @@ stages:
   - ${{ each env in split('dev,tst,prd', ',') }}:
       - ${{ if or(eq(parameters.environment, 'all'), eq(parameters.environment, env)) }}:
           - stage: ${{ env }}
-            displayName: medallion (${{ env }})
+            displayName: ${{ parameters.action }} medallion (${{ env }})
             dependsOn: []
             jobs:
               - job: medallion
@@ -54,7 +59,7 @@ stages:
                     displayName: Install the Fabric CLI
 
                   - task: AzureCLI@2
-                    displayName: Create the medallion
+                    displayName: ${{ parameters.action }} the medallion
                     inputs:
                       azureSubscription: fabric-automation
                       scriptType: bash
@@ -73,4 +78,4 @@ stages:
                         cap="$(trim '${{ parameters.capacityName }}')"
                         if [[ -n "$cap" ]]; then export CAPACITY_NAME="$cap"; fi
 
-                        bash modules/02-infrastructure-as-code/fabric-cli/create-medallion.sh ${{ env }}
+                        bash modules/02-infrastructure-as-code/fabric-cli/medallion.sh ${{ parameters.action }} ${{ env }}

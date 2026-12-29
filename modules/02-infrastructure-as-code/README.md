@@ -34,7 +34,7 @@ see what each tool is good at and where it stops.
 ├── fabric-cli/        workspace + three lakehouses command by command, and capacity pause/resume
 └── fabric-cicd/       a folder of Fabric items, deployed with `fab deploy`
     ├── config.yml
-    └── workspace/     lh_bronze, lh_silver, lh_gold, vl_medallion, nb_utils, nb_smoke_test
+    └── workspace/     Lakehouses/ (bronze, silver, gold), Utils/nb_utils, vl_medallion, nb_smoke_test
 ```
 
 ### Same code, separate state
@@ -96,7 +96,7 @@ script in its folder. You can run the script locally and get the same result.
 | --- | --- | --- | --- |
 | **IaC: Terraform** | `terraform/run.sh` | action, environment, scope (platform or workspaces), resource group mode | `rg-<prefix>-<env>`, `fc<prefix><env>`, `<prefix>-<env>` |
 | **IaC: Bicep capacity** | `bicep/deploy.sh` | action (what-if, deploy, delete), environment, resource group mode, SKU | `rg-<prefix>-<env>`, `fc<prefix><env>` |
-| **IaC: medallion with Fabric CLI** | `fabric-cli/create-medallion.sh` | environment, workspace, capacity | `<prefix>-<env>` with `lh_bronze`, `lh_silver`, `lh_gold`, on `fc<prefix><env>` |
+| **IaC: medallion with Fabric CLI** | `fabric-cli/medallion.sh` | action (create, remove), environment, workspace, capacity | `<prefix>-<env>` on `fc<prefix><env>`, with `bronze`, `silver`, `gold` in a `Lakehouses` folder |
 | **IaC: medallion with fabric-cicd** | `fabric-cicd/deploy.sh` | environment | the contents of `fabric-cicd/workspace/` in `<prefix>-<env>` |
 | **Capacities: pause or resume** | `fabric-cli/capacities.sh` | action (status, pause, resume), prefix | pauses every training day capacity, and does so every evening |
 

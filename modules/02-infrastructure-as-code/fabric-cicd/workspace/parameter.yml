@@ -8,10 +8,10 @@
 # _ALL_ means "every environment". Replace it with dev: / tst: / prd: keys when the values differ.
 
 find_replace:
-  # Default lakehouse of nb_smoke_test -> lh_bronze in the target workspace
+  # Default lakehouse of nb_smoke_test -> bronze in the target workspace
   - find_value: "00000000-0000-0000-0000-00000000b001"
     replace_value:
-      _ALL_: "$items.Lakehouse.lh_bronze.$id"
+      _ALL_: "$items.Lakehouse.bronze.$id"
     item_type: "Notebook"
     item_name: "nb_smoke_test"
 

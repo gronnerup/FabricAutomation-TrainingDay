@@ -9,7 +9,7 @@
 # META   "dependencies": {
 # META     "lakehouse": {
 # META       "default_lakehouse": "00000000-0000-0000-0000-00000000b001",
-# META       "default_lakehouse_name": "lh_bronze",
+# META       "default_lakehouse_name": "bronze",
 # META       "default_lakehouse_workspace_id": "00000000-0000-0000-0000-00000000f001"
 # META     }
 # META   }
@@ -21,7 +21,7 @@
 #
 # Proves the deployment worked:
 #
-# 1. The **default lakehouse** is the bronze lakehouse *in this workspace*. The ids in the
+# 1. The **default lakehouse** is `bronze` *in this workspace*. The ids in the
 #    metadata above are placeholders; `parameter.yml` swaps them for the real ids at deploy time.
 # 2. The **variable library** has the value set for this environment active.
 # 3. Writing to another lakehouse by name works without hard-coded ids.

@@ -131,12 +131,12 @@ PREFIX=pg ./fabric-cicd/deploy.sh dev
 
 1. `dev`. fabric-cicd activates the value set named after the target environment, if
    `settings.json` lists it.
-2. `lh_bronze` from the same workspace.
+2. `bronze` from the same workspace.
 3. 10 rows. The number comes from the variable library.
 
 The placeholder id is swapped at deploy time.
 [parameter.yml](fabric-cicd/workspace/parameter.yml) tells fabric-cicd to replace it with
-`$items.Lakehouse.lh_bronze.$id`, the id of the lakehouse it has just created in the target
+`$items.Lakehouse.bronze.$id`, the id of the lakehouse it has just created in the target
 workspace. One folder in git, any number of workspaces, no ids committed.
 
 </details>
@@ -220,7 +220,7 @@ resource id. A workspace needs the Fabric capacity id, which only the Fabric API
 
 Build the same platform by the other route: the capacity with [bicep/](bicep/) (`what-if`
 first), then the workspace and three lakehouses with
-[fabric-cli/create-medallion.sh](fabric-cli/create-medallion.sh). Run the script twice.
+[fabric-cli/medallion.sh](fabric-cli/medallion.sh). Run the script twice.
 
 **Questions:**
 * What makes the second run of the script safe?
@@ -238,8 +238,8 @@ export PREFIX=pg-bicep CAPACITY_ADMINS="you@contoso.com"
 ./bicep/deploy.sh what-if dev
 ./bicep/deploy.sh deploy dev            # rg-pg-bicep-dev + fcpgbicepdev
 
-./fabric-cli/create-medallion.sh dev    # pg-bicep-dev + lh_bronze, lh_silver, lh_gold
-./fabric-cli/create-medallion.sh dev    # "already there", four times
+./fabric-cli/medallion.sh create dev   # pg-bicep-dev + Lakehouses/bronze, silver, gold
+./fabric-cli/medallion.sh create dev   # "already there", five times
 ```
 
 Every step checks with `fab exists` before it creates, so the second run changes nothing. But
@@ -316,7 +316,7 @@ A capacity costs money every hour it exists. Run this when you're done for the d
 cd modules/02-infrastructure-as-code
 ./terraform/run.sh workspaces destroy dev      # and tst, prd: each environment has its own state
 ./terraform/run.sh platform destroy dev        # extended: workspace, capacity and resource group
-fab rm <prefix>-bicep-dev.Workspace -f         # extended: the Fabric CLI workspace is in no state file
+PREFIX=<prefix>-bicep ./fabric-cli/medallion.sh remove dev   # extended: no state file knows this workspace
 ./bicep/deploy.sh delete dev                   # extended: with PREFIX=<prefix>-bicep
 ```
 

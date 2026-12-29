@@ -6,6 +6,11 @@ name: "IaC: medallion with Fabric CLI"
 on:
   workflow_dispatch:
     inputs:
+      action:
+        description: "create builds the workspace and lakehouses, remove deletes the workspace"
+        type: choice
+        options: [create, remove]
+        default: create
       environment:
         description: "Workspace <prefix>-<env> on capacity fc<prefix><env>"
         type: choice
@@ -30,7 +35,7 @@ permissions:
 
 jobs:
   medallion:
-    name: medallion (${{ matrix.environment }})
+    name: ${{ inputs.action }} medallion (${{ matrix.environment }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -58,4 +63,4 @@ jobs:
         run: |
           if [[ -z "$WORKSPACE_NAME" ]]; then unset WORKSPACE_NAME; fi
           if [[ -z "$CAPACITY_NAME" ]]; then unset CAPACITY_NAME; fi
-          bash modules/02-infrastructure-as-code/fabric-cli/create-medallion.sh ${{ matrix.environment }}
+          bash modules/02-infrastructure-as-code/fabric-cli/medallion.sh ${{ inputs.action }} ${{ matrix.environment }}
