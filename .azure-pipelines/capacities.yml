@@ -1,0 +1,63 @@
+# Capacities: pause or resume every training day capacity with the Fabric CLI, and pause
+# them all every evening. A paused capacity costs nothing; its workspaces come back on
+# resume. Only capacities tagged workload=fabric-automation-training-day are touched.
+# Signs in with workload identity federation: no secrets.
+# GitHub twin: .github/workflows/capacities.yml
+
+name: "Capacities - $(Date:yyyyMMdd).$(Rev:r)"
+
+trigger: none
+pr: none
+
+schedules:
+  - cron: "0 19 * * *" # every evening, 20:00 in Oslo in winter (runs with the default: pause)
+    displayName: Nightly pause
+    branches:
+      include: [main]
+    always: true
+
+parameters:
+  - name: action
+    displayName: "status lists, pause stops billing, resume starts again"
+    type: string
+    default: pause
+    values: [status, pause, resume]
+  - name: prefix
+    displayName: "Only capacities named fc<prefix>* (blank = all training day capacities)"
+    type: string
+    default: " "
+
+variables:
+  - group: fabric-automation
+  - name: PYTHONIOENCODING
+    value: utf-8
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - checkout: self
+
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: "3.12"
+
+  - script: pip install -r requirements.txt
+    displayName: Install the Fabric CLI
+
+  - task: AzureCLI@2
+    displayName: ${{ parameters.action }} capacities
+    inputs:
+      azureSubscription: fabric-automation
+      scriptType: bash
+      scriptLocation: inlineScript
+      addSpnToEnvironment: true # exposes servicePrincipalId, tenantId and the OIDC idToken
+      inlineScript: |
+        set -euo pipefail
+        export AZURE_CLIENT_ID="$servicePrincipalId" AZURE_TENANT_ID="$tenantId" AZURE_FEDERATED_TOKEN="$idToken"
+        AZURE_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
+        export AZURE_SUBSCRIPTION_ID
+        PREFIX="$(echo '${{ parameters.prefix }}' | xargs)"
+        export PREFIX
+
+        bash modules/02-infrastructure-as-code/fabric-cli/capacities.sh ${{ parameters.action }}

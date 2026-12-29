@@ -1,6 +1,7 @@
 # IaC: a medallion deployed with `fab deploy` (fabric-cicd) from the folder
 # modules/02-infrastructure-as-code/fabric-cicd/workspace into <prefix>-<env>, the
-# workspace Terraform created. Signs in with workload identity federation: no secrets.
+# workspace Terraform created. One stage per environment.
+# Signs in with workload identity federation: no secrets.
 # GitHub twin: .github/workflows/iac-fabric-cicd.yml
 
 name: "IaC - medallion with fabric-cicd $(Date:yyyyMMdd).$(Rev:r)"
@@ -13,7 +14,7 @@ parameters:
     displayName: "Target workspace <prefix>-<env>"
     type: string
     default: dev
-    values: [dev, test, prod]
+    values: [dev, tst, prd, all]
   - name: prefix
     displayName: "Name prefix (blank = WORKSHOP_PREFIX)"
     type: string
@@ -27,28 +28,36 @@ variables:
 pool:
   vmImage: ubuntu-latest
 
-steps:
-  - checkout: self
+stages:
+  - ${{ each env in split('dev,tst,prd', ',') }}:
+      - ${{ if or(eq(parameters.environment, 'all'), eq(parameters.environment, env)) }}:
+          - stage: ${{ env }}
+            displayName: deploy to ${{ env }}
+            dependsOn: []
+            jobs:
+              - job: deploy
+                steps:
+                  - checkout: self
 
-  - task: UsePythonVersion@0
-    inputs:
-      versionSpec: "3.12"
+                  - task: UsePythonVersion@0
+                    inputs:
+                      versionSpec: "3.12"
 
-  - script: pip install -r requirements.txt
-    displayName: Install the Fabric CLI
+                  - script: pip install -r requirements.txt
+                    displayName: Install the Fabric CLI
 
-  - task: AzureCLI@2
-    displayName: fab deploy to ${{ parameters.environment }}
-    inputs:
-      azureSubscription: fabric-automation
-      scriptType: bash
-      scriptLocation: inlineScript
-      addSpnToEnvironment: true # exposes servicePrincipalId, tenantId and the OIDC idToken
-      inlineScript: |
-        set -euo pipefail
-        export AZURE_CLIENT_ID="$servicePrincipalId" AZURE_TENANT_ID="$tenantId" AZURE_FEDERATED_TOKEN="$idToken"
+                  - task: AzureCLI@2
+                    displayName: fab deploy
+                    inputs:
+                      azureSubscription: fabric-automation
+                      scriptType: bash
+                      scriptLocation: inlineScript
+                      addSpnToEnvironment: true # exposes servicePrincipalId, tenantId and the OIDC idToken
+                      inlineScript: |
+                        set -euo pipefail
+                        export AZURE_CLIENT_ID="$servicePrincipalId" AZURE_TENANT_ID="$tenantId" AZURE_FEDERATED_TOKEN="$idToken"
 
-        prefix="$(echo '${{ parameters.prefix }}' | xargs)"
-        export PREFIX="${prefix:-${WORKSHOP_PREFIX:-}}"
+                        prefix="$(echo '${{ parameters.prefix }}' | xargs)"
+                        export PREFIX="${prefix:-${WORKSHOP_PREFIX:-}}"
 
-        bash modules/02-infrastructure-as-code/fabric-cicd/deploy.sh ${{ parameters.environment }}
+                        bash modules/02-infrastructure-as-code/fabric-cicd/deploy.sh ${{ env }}

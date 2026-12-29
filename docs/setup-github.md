@@ -82,8 +82,8 @@ token. Then:
 
 ## Going further
 
-* **Environments with approvals.** Create GitHub environments `dev`, `test` and `prod`, add a
-  required reviewer to `prod`, set `environment: ${{ inputs.environment }}` on the job, and
+* **Environments with approvals.** Create GitHub environments `dev`, `tst` and `prd`, add a
+  required reviewer to `prd`, set `environment: ${{ matrix.environment }}` on the job, and
   change the federated credential's entity type to *Environment*. Now the identity only works
-  from an approved prod run.
-* **One identity per environment.** Give prod its own app registration with only prod's roles.
+  from an approved prd run.
+* **One identity per environment.** Give prd its own app registration with only prd's roles.

@@ -9,12 +9,12 @@ variable "prefix" {
 }
 
 variable "environment" {
-  description = "dev, test or prod. Set by env/<environment>.tfvars."
+  description = "dev, tst or prd. Set by env/<environment>.tfvars."
   type        = string
 
   validation {
-    condition     = contains(["dev", "test", "prod"], var.environment)
-    error_message = "environment must be dev, test or prod."
+    condition     = contains(["dev", "tst", "prd"], var.environment)
+    error_message = "environment must be dev, tst or prd."
   }
 }
 

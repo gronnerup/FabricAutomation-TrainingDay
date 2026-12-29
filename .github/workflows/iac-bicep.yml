@@ -14,7 +14,7 @@ on:
         default: what-if
       environment:
         type: choice
-        options: [dev, test, prod]
+        options: [dev, tst, prd, all]
         default: dev
       prefix:
         description: "Name prefix (blank = variable WORKSHOP_PREFIX)"
@@ -26,7 +26,7 @@ on:
         options: [create, existing]
         default: create
       resource_group_name:
-        description: "Resource group (blank = rg-<prefix>-<env>)"
+        description: "Resource group (blank = rg-<prefix>-<env>); single environment only"
         type: string
         default: ""
       capacity_sku:
@@ -40,8 +40,12 @@ permissions:
 
 jobs:
   bicep:
-    name: ${{ inputs.action }} (${{ inputs.environment }})
+    name: ${{ inputs.action }} (${{ matrix.environment }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: ${{ fromJSON(inputs.environment == 'all' && '["dev","tst","prd"]' || format('["{0}"]', inputs.environment)) }}
     env:
       PREFIX: ${{ inputs.prefix || vars.WORKSHOP_PREFIX }}
       LOCATION: ${{ vars.AZURE_LOCATION || 'northeurope' }}
@@ -62,4 +66,4 @@ jobs:
       - name: bicep ${{ inputs.action }}
         run: |
           if [[ -z "$RESOURCE_GROUP_NAME" ]]; then unset RESOURCE_GROUP_NAME; fi
-          bash modules/02-infrastructure-as-code/bicep/deploy.sh ${{ inputs.action }} ${{ inputs.environment }}
+          bash modules/02-infrastructure-as-code/bicep/deploy.sh ${{ inputs.action }} ${{ matrix.environment }}

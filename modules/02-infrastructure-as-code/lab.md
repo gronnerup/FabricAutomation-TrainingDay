@@ -12,7 +12,7 @@ with the same code and a separate state.
 | --- | --- | --- |
 | Time | the 20-minute lab slot | when you're ahead, or after the day |
 | You need | a Fabric capacity (a trial works), your own login | an Azure subscription and an app registration |
-| You do | Terraform workspaces, drift, `fab deploy` to dev and test | capacity in Azure with Terraform or Bicep, pipelines with OIDC, the Fabric CLI route |
+| You do | Terraform workspaces, drift, `fab deploy` to dev and tst | capacity in Azure with Terraform or Bicep, the Fabric CLI route, pipelines with OIDC |
 
 **Before you start:** the tools from the [prerequisites](../../docs/prerequisites.md) are
 installed, you have cloned this repository and run `pip install -r requirements.txt`.
@@ -148,12 +148,12 @@ workspace. One folder in git, any number of workspaces, no ids committed.
 <details>
 <summary>📖 <strong>Task</strong></summary>
 
-Create `<prefix>-test` and deploy the medallion into it. You shouldn't need to edit a single
+Create `<prefix>-tst` and deploy the medallion into it. You shouldn't need to edit a single
 file.
 
 **Questions:**
 * How many state files do you have now?
-* How many rows does the smoke test write in test, and why?
+* How many rows does the smoke test write in tst, and why?
 
 </details>
 
@@ -162,14 +162,14 @@ file.
 
 ```bash
 cd modules/02-infrastructure-as-code
-./terraform/run.sh workspaces apply test
-PREFIX=pg ./fabric-cicd/deploy.sh test
+./terraform/run.sh workspaces apply tst
+PREFIX=pg ./fabric-cicd/deploy.sh tst
 ```
 
-Two state files: `<prefix>-dev.tfstate` and `<prefix>-test.tfstate`. Destroying test can never
+Two state files: `<prefix>-dev.tfstate` and `<prefix>-tst.tfstate`. Destroying tst can never
 touch dev.
 
-1000 rows: the `test` value set in `vl_medallion` overrides `sample_rows`.
+1000 rows: the `tst` value set in `vl_medallion` overrides `sample_rows`.
 
 </details>
 
@@ -213,15 +213,19 @@ resource id. A workspace needs the Fabric capacity id, which only the Fabric API
 
 </details>
 
-## Exercise 6: The Bicep route
+## Exercise 6: The other stack: Bicep and the Fabric CLI
 
 <details>
 <summary>📖 <strong>Task</strong></summary>
 
-Create the capacity with [bicep/](bicep/) (`what-if` first), then the workspace with the
-`workspaces` Terraform root on top of it.
+Build the same platform by the other route: the capacity with [bicep/](bicep/) (`what-if`
+first), then the workspace and three lakehouses with
+[fabric-cli/create-medallion.sh](fabric-cli/create-medallion.sh). Run the script twice.
 
-**Question:** what does each tool own now, and what does `terraform destroy` remove?
+**Questions:**
+* What makes the second run of the script safe?
+* Change the workspace description in the portal and run the script again. What happens?
+  What would Terraform's plan have said?
 
 </details>
 
@@ -232,15 +236,16 @@ Create the capacity with [bicep/](bicep/) (`what-if` first), then the workspace 
 cd modules/02-infrastructure-as-code
 export PREFIX=pg-bicep CAPACITY_ADMINS="you@contoso.com"
 ./bicep/deploy.sh what-if dev
-./bicep/deploy.sh deploy dev
+./bicep/deploy.sh deploy dev            # rg-pg-bicep-dev + fcpgbicepdev
 
-# workspaces root with prefix = "pg-bicep" and no capacity_name: it finds fcpgbicepdev
-./terraform/run.sh workspaces apply dev
+./fabric-cli/create-medallion.sh dev    # pg-bicep-dev + lh_bronze, lh_silver, lh_gold
+./fabric-cli/create-medallion.sh dev    # "already there", four times
 ```
 
-Bicep owns the resource group and the capacity. Terraform owns the workspace. `terraform
-destroy` removes only the workspace, and `./bicep/deploy.sh delete dev` removes the rest.
-Ownership follows the tool that created it.
+Every step checks with `fab exists` before it creates, so the second run changes nothing. But
+it only checks that things *exist*. The changed description goes unnoticed, where Terraform's
+plan would have shown it as drift. Imperative scripts can be idempotent, but they don't detect
+drift unless you write that yourself.
 
 </details>
 
@@ -287,14 +292,12 @@ terraform init -migrate-state \
 
 No solutions here: these are the questions we'd ask on a real project.
 
-* **The imperative way.** Run [fabric-cli/create-medallion.sh](fabric-cli/create-medallion.sh)
-  twice. What makes the second run safe? What would it miss that Terraform's plan would catch?
 * **Existing resource group.** Create an empty resource group by hand and point `platform` at
   it (`create_resource_group = false`). What happens to it on `destroy`?
-* **Production.** Apply `prod`. Then add a `prod` value set to `vl_medallion` and deploy. What
-  would you change in `env/prod.tfvars` for a real production platform?
+* **Production.** Apply `prd` and deploy to it. What would you change in `env/prd.tfvars`, and
+  in the `prd` value set of `vl_medallion`, for a real production platform?
 * **Add an item.** Create a notebook in `<prefix>-dev`, export it into `fabric-cicd/workspace/`
-  with `fab export`, and deploy to test. Then delete it from the folder and deploy again.
+  with `fab export`, and deploy to tst. Then delete it from the folder and deploy again.
   What does the unpublish step do, and why does it leave lakehouses alone?
 * **The library underneath.** [fabric-cicd/deploy.py](fabric-cicd/deploy.py) does the same as
   `fab deploy`, in Python. When would you want that?
@@ -311,10 +314,10 @@ A capacity costs money every hour it exists. Run this when you're done for the d
 
 ```bash
 cd modules/02-infrastructure-as-code
-./terraform/run.sh workspaces destroy dev      # and test, prod: each environment has its own state
+./terraform/run.sh workspaces destroy dev      # and tst, prd: each environment has its own state
 ./terraform/run.sh platform destroy dev        # extended: workspace, capacity and resource group
-./bicep/deploy.sh delete dev                   # extended: with the same PREFIX you deployed with
-fab rm <prefix>-cli.Workspace -f               # the Fabric CLI workspace is in no state file
+fab rm <prefix>-bicep-dev.Workspace -f         # extended: the Fabric CLI workspace is in no state file
+./bicep/deploy.sh delete dev                   # extended: with PREFIX=<prefix>-bicep
 ```
 
 Keeping things for later? **Pause** the capacity instead (Azure portal > your capacity >

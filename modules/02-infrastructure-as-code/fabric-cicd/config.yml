@@ -9,8 +9,8 @@
 core:
   workspace:
     dev: workshop-dev
-    test: workshop-test
-    prod: workshop-prod
+    tst: workshop-tst
+    prd: workshop-prd
   repository_directory: workspace # relative to this file
   item_types_in_scope:
     - Lakehouse
@@ -23,5 +23,5 @@ unpublish:
   # git. Lakehouses are never deleted by default: data outlives a deployment.
   skip:
     dev: false
-    test: false
-    prod: false
+    tst: false
+    prd: false

@@ -2,7 +2,7 @@
 # Deploys the folder workspace/ (lakehouses, variable library, notebooks) to
 # <prefix>-<environment> with `fab deploy`, which runs fabric-cicd under the hood.
 #
-#   PREFIX=pg ./deploy.sh <dev|test|prod>
+#   PREFIX=pg ./deploy.sh <dev|tst|prd>
 #
 # The workspace must exist: Terraform builds the house, the Fabric CLI moves the
 # furniture in. Signs in through scripts/fab-login.sh (your session locally, OIDC in
@@ -11,7 +11,7 @@
 set -euo pipefail
 
 environment="${1:-}"
-[[ "$environment" =~ ^(dev|test|prod)$ ]] || { echo "Usage: PREFIX=<prefix> $0 <dev|test|prod>" >&2; exit 2; }
+[[ "$environment" =~ ^(dev|tst|prd)$ ]] || { echo "Usage: PREFIX=<prefix> $0 <dev|tst|prd>" >&2; exit 2; }
 prefix="${PREFIX:?Set PREFIX, for example your initials}"
 workspace="${WORKSPACE_NAME:-${prefix}-${environment}}"
 

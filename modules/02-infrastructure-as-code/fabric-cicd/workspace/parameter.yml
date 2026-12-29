@@ -3,9 +3,9 @@
 #
 # The notebook in git points at placeholder ids. At deploy time fabric-cicd swaps them for
 # the ids of the items it just created in the target workspace, so the same folder deploys
-# to dev and test (and to every attendee's tenant) without editing a single file.
+# to dev, tst and prd (and to every attendee's tenant) without editing a single file.
 #
-# _ALL_ means "every environment". Replace it with dev: / test: keys when the values differ.
+# _ALL_ means "every environment". Replace it with dev: / tst: / prd: keys when the values differ.
 
 find_replace:
   # Default lakehouse of nb_smoke_test -> lh_bronze in the target workspace

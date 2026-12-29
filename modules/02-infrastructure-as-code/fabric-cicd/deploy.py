@@ -27,7 +27,7 @@ ITEM_TYPES = ["Lakehouse", "VariableLibrary", "Notebook"]
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--environment", required=True, help="dev, test or prod; also picks the variable library value set")
+    parser.add_argument("--environment", required=True, help="dev, tst or prd; also picks the variable library value set")
     parser.add_argument("--prefix", default=os.environ.get("PREFIX"), help="workspace becomes <prefix>-<environment>")
     parser.add_argument("--workspace", help="target workspace name, overrides --prefix")
     parser.add_argument("--no-cleanup", action="store_true", help="keep items that are no longer in the folder")

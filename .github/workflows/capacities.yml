@@ -1,0 +1,49 @@
+# Capacities: pause or resume every training day capacity with the Fabric CLI, and pause
+# them all every evening. A paused capacity costs nothing; its workspaces come back on
+# resume. Only capacities tagged workload=fabric-automation-training-day are touched.
+# Signs in with OIDC: no secrets. Azure DevOps twin: .azure-pipelines/capacities.yml
+name: "Capacities: pause or resume"
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "status lists, pause stops billing, resume starts again"
+        type: choice
+        options: [status, pause, resume]
+        default: pause
+      prefix:
+        description: "Only capacities named fc<prefix>* (blank = all training day capacities)"
+        type: string
+        default: ""
+  schedule:
+    - cron: "0 19 * * *" # every evening, 20:00 in Oslo in winter
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  capacities:
+    name: ${{ inputs.action || 'pause' }} capacities
+    # Skip the nightly run where nothing is configured, e.g. the public repository or a fresh fork.
+    if: vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    env:
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      PREFIX: ${{ inputs.prefix }}
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the Fabric CLI
+        run: pip install -r requirements.txt
+
+      - name: ${{ inputs.action || 'pause' }}
+        run: bash modules/02-infrastructure-as-code/fabric-cli/capacities.sh ${{ inputs.action || 'pause' }}

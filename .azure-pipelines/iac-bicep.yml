@@ -1,6 +1,6 @@
-# IaC: Bicep. The Azure part only: resource group (new or existing) + capacity for one
-# environment. Bicep stops at the ARM boundary, so follow up with Terraform (scope:
-# workspaces) or the Fabric CLI. Signs in with workload identity federation: no secrets.
+# IaC: Bicep. The Azure part only: resource group (new or existing) + capacity, one stage per
+# environment. Bicep stops at the ARM boundary, so follow up with the Fabric CLI or Terraform
+# (scope: workspaces). Signs in with workload identity federation: no secrets.
 # GitHub twin: .github/workflows/iac-bicep.yml
 
 name: "IaC - Bicep capacity $(Date:yyyyMMdd).$(Rev:r)"
@@ -18,7 +18,7 @@ parameters:
     displayName: Environment
     type: string
     default: dev
-    values: [dev, test, prod]
+    values: [dev, tst, prd, all]
   - name: prefix
     displayName: "Name prefix (blank = WORKSHOP_PREFIX)"
     type: string
@@ -29,7 +29,7 @@ parameters:
     default: create
     values: [create, existing]
   - name: resourceGroupName
-    displayName: "Resource group (blank = rg-<prefix>-<env>)"
+    displayName: "Resource group (blank = rg-<prefix>-<env>); single environment only"
     type: string
     default: " "
   - name: capacitySku
@@ -44,25 +44,33 @@ variables:
 pool:
   vmImage: ubuntu-latest
 
-steps:
-  - checkout: self
+stages:
+  - ${{ each env in split('dev,tst,prd', ',') }}:
+      - ${{ if or(eq(parameters.environment, 'all'), eq(parameters.environment, env)) }}:
+          - stage: ${{ env }}
+            displayName: ${{ parameters.action }} (${{ env }})
+            dependsOn: []
+            jobs:
+              - job: bicep
+                steps:
+                  - checkout: self
 
-  - task: AzureCLI@2
-    displayName: bicep ${{ parameters.action }} (${{ parameters.environment }})
-    inputs:
-      azureSubscription: fabric-automation # AzureCLI@2 signs az in with it; deploy.sh uses that session
-      scriptType: bash
-      scriptLocation: inlineScript
-      inlineScript: |
-        set -euo pipefail
-        trim() { echo "$1" | xargs; }
+                  - task: AzureCLI@2
+                    displayName: bicep ${{ parameters.action }}
+                    inputs:
+                      azureSubscription: fabric-automation # signs az in; deploy.sh uses that session
+                      scriptType: bash
+                      scriptLocation: inlineScript
+                      inlineScript: |
+                        set -euo pipefail
+                        trim() { echo "$1" | xargs; }
 
-        prefix="$(trim '${{ parameters.prefix }}')"
-        export PREFIX="${prefix:-${WORKSHOP_PREFIX:-}}"
-        export LOCATION="${AZURE_LOCATION:-northeurope}"
-        export CREATE_RESOURCE_GROUP="${{ lower(eq(parameters.resourceGroupMode, 'create')) }}"
-        export CAPACITY_SKU="${{ parameters.capacitySku }}"
-        rg="$(trim '${{ parameters.resourceGroupName }}')"
-        if [[ -n "$rg" ]]; then export RESOURCE_GROUP_NAME="$rg"; fi
+                        prefix="$(trim '${{ parameters.prefix }}')"
+                        export PREFIX="${prefix:-${WORKSHOP_PREFIX:-}}"
+                        export LOCATION="${AZURE_LOCATION:-northeurope}"
+                        export CREATE_RESOURCE_GROUP="${{ lower(eq(parameters.resourceGroupMode, 'create')) }}"
+                        export CAPACITY_SKU="${{ parameters.capacitySku }}"
+                        rg="$(trim '${{ parameters.resourceGroupName }}')"
+                        if [[ -n "$rg" ]]; then export RESOURCE_GROUP_NAME="$rg"; fi
 
-        bash modules/02-infrastructure-as-code/bicep/deploy.sh ${{ parameters.action }} ${{ parameters.environment }}
+                        bash modules/02-infrastructure-as-code/bicep/deploy.sh ${{ parameters.action }} ${{ env }}

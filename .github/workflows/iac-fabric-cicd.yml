@@ -10,7 +10,7 @@ on:
       environment:
         description: "Target workspace <prefix>-<env>"
         type: choice
-        options: [dev, test, prod]
+        options: [dev, tst, prd, all]
         default: dev
       prefix:
         description: "Name prefix (blank = variable WORKSHOP_PREFIX)"
@@ -23,8 +23,12 @@ permissions:
 
 jobs:
   deploy:
-    name: deploy to ${{ inputs.environment }}
+    name: deploy to ${{ matrix.environment }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: ${{ fromJSON(inputs.environment == 'all' && '["dev","tst","prd"]' || format('["{0}"]', inputs.environment)) }}
     env:
       AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
       AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
@@ -41,4 +45,4 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: fab deploy
-        run: bash modules/02-infrastructure-as-code/fabric-cicd/deploy.sh ${{ inputs.environment }}
+        run: bash modules/02-infrastructure-as-code/fabric-cicd/deploy.sh ${{ matrix.environment }}

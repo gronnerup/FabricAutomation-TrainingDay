@@ -29,9 +29,9 @@ see what each tool is good at and where it stops.
 │   ├── workspaces/    Fabric only: workspace on an existing capacity (no Azure needed)
 │   ├── modules/
 │   │   └── workspace/ the workspace both roots use
-│   └── run.sh         ./run.sh <platform|workspaces> <plan|apply|destroy> <dev|test|prod>
+│   └── run.sh         ./run.sh <platform|workspaces> <plan|apply|destroy> <dev|tst|prd>
 ├── bicep/             Azure only: resource group + capacity (Bicep stops at the ARM boundary)
-├── fabric-cli/        a workspace with three lakehouses, created command by command
+├── fabric-cli/        workspace + three lakehouses command by command, and capacity pause/resume
 └── fabric-cicd/       a folder of Fabric items, deployed with `fab deploy`
     ├── config.yml
     └── workspace/     lh_bronze, lh_silver, lh_gold, vl_medallion, nb_utils, nb_smoke_test
@@ -40,12 +40,12 @@ see what each tool is good at and where it stops.
 ### Same code, separate state
 
 Each Terraform root deploys **one environment per run**. Only two things change between dev,
-test and prod: the variables file and the state file.
+tst and prd: the variables file and the state file.
 
 ```
 terraform plan -var-file=env/dev.tfvars     ->  state: <prefix>-dev
-terraform plan -var-file=env/test.tfvars    ->  state: <prefix>-test
-terraform plan -var-file=env/prod.tfvars    ->  state: <prefix>-prod
+terraform plan -var-file=env/tst.tfvars     ->  state: <prefix>-tst
+terraform plan -var-file=env/prd.tfvars     ->  state: <prefix>-prd
 ```
 
 `run.sh` does the bookkeeping: it picks the variables file, and points Terraform at the right
@@ -60,29 +60,32 @@ it fails before Fabric gets a word in. `workspaces/` is the Fabric half on its o
 capacity that already exists: a trial, one an admin gave you, or one the Bicep route made. Both
 use the same `modules/workspace`, so the workspace is defined once.
 
-## How the routes combine
+## Two stacks, one result
+
+The demo builds the same platform twice, dev, tst and prd each time, by opposite routes:
+
+| | **Declarative stack** | **Azure-native + imperative stack** |
+| --- | --- | --- |
+| Azure: resource group + capacity | Terraform `platform` | Bicep |
+| Fabric: workspace | Terraform (same plan) | Fabric CLI |
+| Data plane | `fab deploy` (fabric-cicd) | Fabric CLI: three lakehouses |
+| Second run | `plan` says *no changes*, and shows drift | *already there*, but a changed setting goes unnoticed |
+
+Both are repeatable. Only one can tell you what changed.
 
 ```mermaid
 flowchart LR
-    subgraph azure["Azure control plane"]
-        BICEP["Bicep<br/>RG + capacity"]
+    subgraph a["Declarative stack"]
+        TF["Terraform platform/<br/>RG + capacity + workspace"] --> DEPLOY["fab deploy<br/>lakehouses + variable library + notebooks"]
     end
-    subgraph tf["Terraform"]
-        PLAT["platform/<br/>RG + capacity + workspace"]
-        WS["workspaces/<br/>workspace"]
+    subgraph b["Azure-native + imperative stack"]
+        BICEP["Bicep<br/>RG + capacity"] --> CLI["Fabric CLI<br/>workspace + lakehouses"]
     end
-    subgraph data["Data plane"]
-        CLI["Fabric CLI<br/>workspace + lakehouses"]
-        DEPLOY["fab deploy<br/>lakehouses + variable library + notebooks"]
-    end
-    TRIAL["Fabric trial<br/>or existing capacity"]
-    BICEP -- capacity --> WS
-    TRIAL --> WS
-    PLAT -- workspace --> DEPLOY
-    WS -- workspace --> DEPLOY
-    BICEP --> CLI
-    TRIAL --> CLI
+    TRIAL["Fabric trial or<br/>existing capacity"] --> WS["Terraform workspaces/<br/>workspace"] --> DEPLOY
 ```
+
+The bottom route is the lab's core track: a trial capacity, Terraform for the workspace, and
+`fab deploy` for the content.
 
 ## The pipelines
 
@@ -93,8 +96,12 @@ script in its folder. You can run the script locally and get the same result.
 | --- | --- | --- | --- |
 | **IaC: Terraform** | `terraform/run.sh` | action, environment, scope (platform or workspaces), resource group mode | `rg-<prefix>-<env>`, `fc<prefix><env>`, `<prefix>-<env>` |
 | **IaC: Bicep capacity** | `bicep/deploy.sh` | action (what-if, deploy, delete), environment, resource group mode, SKU | `rg-<prefix>-<env>`, `fc<prefix><env>` |
-| **IaC: medallion with Fabric CLI** | `fabric-cli/create-medallion.sh` | environment, workspace, capacity | `<prefix>-cli` with `lh_bronze`, `lh_silver`, `lh_gold` |
+| **IaC: medallion with Fabric CLI** | `fabric-cli/create-medallion.sh` | environment, workspace, capacity | `<prefix>-<env>` with `lh_bronze`, `lh_silver`, `lh_gold`, on `fc<prefix><env>` |
 | **IaC: medallion with fabric-cicd** | `fabric-cicd/deploy.sh` | environment | the contents of `fabric-cicd/workspace/` in `<prefix>-<env>` |
+| **Capacities: pause or resume** | `fabric-cli/capacities.sh` | action (status, pause, resume), prefix | pauses every training day capacity, and does so every evening |
+
+Every pipeline that takes an environment also offers **all**: dev, tst and prd side by side (a matrix
+on GitHub, a stage per environment on Azure DevOps).
 
 **No secrets.** Every pipeline signs in with OpenID Connect (workload identity federation). GitHub
 or Azure DevOps hands the run a short-lived token, and Entra ID trusts it because the app
@@ -106,7 +113,7 @@ registration has a federated credential for it. On your laptop, the scripts use 
 The workshop keeps things small so it fits in a morning. On a real platform:
 
 * **One identity per environment**, with federated credentials scoped to that environment.
-  Prod can only be reached from the prod environment, behind an approval.
+  prd can only be reached from the prd environment, behind an approval.
 * **Least privilege.** Contributor on the resource group, not the subscription. Capacity admin
   through a group. Tenant settings scoped to a security group.
 * **Plan on the pull request, apply after merge.** Reviewers see the plan, not just the code.

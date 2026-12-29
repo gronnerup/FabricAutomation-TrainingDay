@@ -11,7 +11,7 @@ targetScope = 'subscription'
 @description('Short name that keeps your resources apart, for example your initials.')
 param prefix string
 
-@allowed(['dev', 'test', 'prod'])
+@allowed(['dev', 'tst', 'prd'])
 param environment string
 
 param location string = 'northeurope'

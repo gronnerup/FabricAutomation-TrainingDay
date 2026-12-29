@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs Terraform for one root and one environment: same code, separate state.
 #
-#   ./run.sh <platform|workspaces> <plan|apply|destroy> <dev|test|prod>
+#   ./run.sh <platform|workspaces> <plan|apply|destroy> <dev|tst|prd>
 #
 #   platform     Azure resource group + capacity + Fabric workspace, in one plan
 #   workspaces   only the Fabric workspace, on a capacity that already exists
@@ -24,12 +24,12 @@
 
 set -euo pipefail
 
-usage() { echo "Usage: $0 <platform|workspaces> <plan|apply|destroy> <dev|test|prod>" >&2; exit 2; }
+usage() { echo "Usage: $0 <platform|workspaces> <plan|apply|destroy> <dev|tst|prd>" >&2; exit 2; }
 [[ $# -eq 3 ]] || usage
 root="$1" action="$2" environment="$3"
 [[ "$root" =~ ^(platform|workspaces)$ ]] || usage
 [[ "$action" =~ ^(plan|apply|destroy)$ ]] || usage
-[[ "$environment" =~ ^(dev|test|prod)$ ]] || usage
+[[ "$environment" =~ ^(dev|tst|prd)$ ]] || usage
 
 cd "$(dirname "$0")/$root"
 

@@ -27,7 +27,7 @@
     },
     {
       "name": "sample_rows",
-      "note": "Rows the smoke test writes. Small in dev, a bit bigger in test.",
+      "note": "Rows the smoke test writes. Small in dev, bigger in tst and prd.",
       "type": "Integer",
       "value": 10
     }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploys main.bicep for one environment: a resource group (new or existing) and a capacity.
 #
-#   ./deploy.sh <what-if|deploy|delete> <dev|test|prod>
+#   ./deploy.sh <what-if|deploy|delete> <dev|tst|prd>
 #
 # Signs in with whatever `az` is signed in as: you after `az login`, or the pipeline
 # identity after OIDC sign-in (azure/login on GitHub, AzureCLI@2 on Azure DevOps).
@@ -16,11 +16,11 @@
 
 set -euo pipefail
 
-usage() { echo "Usage: $0 <what-if|deploy|delete> <dev|test|prod>" >&2; exit 2; }
+usage() { echo "Usage: $0 <what-if|deploy|delete> <dev|tst|prd>" >&2; exit 2; }
 [[ $# -eq 2 ]] || usage
 action="$1" environment="$2"
 [[ "$action" =~ ^(what-if|deploy|delete)$ ]] || usage
-[[ "$environment" =~ ^(dev|test|prod)$ ]] || usage
+[[ "$environment" =~ ^(dev|tst|prd)$ ]] || usage
 
 cd "$(dirname "$0")"
 

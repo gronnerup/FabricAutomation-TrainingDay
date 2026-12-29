@@ -75,6 +75,7 @@ Pipelines YAML file > pick the file > Save* (not Run). Then rename it:
 | `iac-bicep.yml` | IaC - Bicep capacity |
 | `iac-fabric-cli.yml` | IaC - medallion with Fabric CLI |
 | `iac-fabric-cicd.yml` | IaC - medallion with fabric-cicd |
+| `capacities.yml` | Capacities - pause or resume |
 
 Or all at once with the [Azure DevOps CLI extension](https://learn.microsoft.com/azure/devops/cli/):
 
@@ -82,8 +83,8 @@ Or all at once with the [Azure DevOps CLI extension](https://learn.microsoft.com
 az extension add --name azure-devops
 az devops configure --defaults organization=https://dev.azure.com/<org> project=<project>
 
-for f in terraform bicep fabric-cli fabric-cicd; do
-  az pipelines create --name "iac-$f" --yaml-path ".azure-pipelines/iac-$f.yml" \
+for f in iac-terraform iac-bicep iac-fabric-cli iac-fabric-cicd capacities; do
+  az pipelines create --name "$f" --yaml-path ".azure-pipelines/$f.yml" \
     --repository <repo> --repository-type tfsgit --branch main --skip-first-run
 done
 ```
@@ -109,6 +110,6 @@ Every pipeline signs in with an `AzureCLI@2` step on the `fabric-automation` con
 ## Going further
 
 * **Approvals.** Add *Approvals and checks* to the service connection, or create one connection
-  per environment and gate prod.
+  per environment and gate prd.
 * **One identity per environment.** A separate app registration, and service connection, for
-  prod, with only prod's roles.
+  prd, with only prd's roles.

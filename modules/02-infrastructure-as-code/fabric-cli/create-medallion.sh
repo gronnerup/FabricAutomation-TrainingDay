@@ -1,24 +1,30 @@
 #!/usr/bin/env bash
-# A medallion architecture with nothing but the Fabric CLI: one workspace, three lakehouses.
-# Imperative on purpose. Every step checks before it creates, so a second run changes nothing.
-# Compare that with Terraform (declarative, with state) and fabric-cicd (deploys a folder).
+# The Fabric half of the platform with nothing but the Fabric CLI: a workspace on an existing
+# capacity, and three lakehouses in it.
 #
-# Called by both pipelines, and runnable locally after `fab auth login`.
+#   PREFIX=pg ./create-medallion.sh <dev|tst|prd>
+#
+# Imperative on purpose. Every step checks before it creates, so a second run changes
+# nothing. But it only checks that things *exist*: change a setting in the portal and this
+# script won't notice. Compare that with Terraform's plan.
+#
+# Pairs with the Bicep route: Bicep builds rg-<prefix>-<env> and fc<prefix><env>, this
+# script builds <prefix>-<env> on that capacity.
 #
 # Inputs (environment variables):
 #   PREFIX          required, e.g. "pg"
-#   ENVIRONMENT     default dev; picks the capacity fc<prefix><environment>
-#   WORKSPACE_NAME  default <prefix>-cli
-#   CAPACITY_NAME   default fc<prefix without hyphens><environment>; used when the workspace has to be created
+#   WORKSPACE_NAME  default <prefix>-<environment>
+#   CAPACITY_NAME   default fc<prefix without hyphens><environment>
 #   LAYERS          default "bronze silver gold"
 #
 # Signs in through scripts/fab-login.sh: your session locally, OIDC in pipelines.
 
 set -euo pipefail
 
+environment="${1:-}"
+[[ "$environment" =~ ^(dev|tst|prd)$ ]] || { echo "Usage: PREFIX=<prefix> $0 <dev|tst|prd>" >&2; exit 2; }
 prefix="${PREFIX:?Set PREFIX, for example your initials}"
-workspace="${WORKSPACE_NAME:-${prefix}-cli}"
-environment="${ENVIRONMENT:-dev}"
+workspace="${WORKSPACE_NAME:-${prefix}-${environment}}"
 capacity="${CAPACITY_NAME:-fc${prefix//-/}${environment}}"
 layers="${LAYERS:-bronze silver gold}"
 
@@ -29,13 +35,13 @@ fab_login
 
 exists() { fab exists "$1" | grep -qi true; }
 
-echo "== Workspace: $workspace"
+echo "== Workspace: $workspace (capacity $capacity)"
 if exists "/${workspace}.Workspace"; then
   echo "   already there"
 else
   fab mkdir "/${workspace}.Workspace" -P "capacityname=${capacity}"
   fab set "/${workspace}.Workspace" -q description \
-    -i "Fabric Automation training day: medallion created with the Fabric CLI." -f
+    -i "Fabric Automation training day: ${environment}. Created with the Fabric CLI." -f
 fi
 
 for layer in $layers; do
