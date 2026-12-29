@@ -1,6 +1,6 @@
 # Module 03: Open-source automation frameworks
 
-*Part 1, Build the Foundation · 10:00 to 10:30 · Peer and Erwin*
+*Part 1, Build the Foundation*
 
 Two open-source frameworks that package the patterns from this morning. They are separate
 projects with their own homes. Download them from there: they aren't copied into this repository.

@@ -1,6 +1,5 @@
 # Secrets and personal values never go in git
-*.tfvars
-!*.tfvars.example
+terraform.tfvars
 .env
 .env.*
 credentials*.json

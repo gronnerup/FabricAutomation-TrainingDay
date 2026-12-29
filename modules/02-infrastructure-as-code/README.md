@@ -1,6 +1,6 @@
 # Module 02: Infrastructure as code
 
-*Part 1, Build the Foundation · 09:40 to 10:00 · Peer*
+*Part 1, Build the Foundation*
 
 Before anyone writes a notebook, something has to exist for it to live in: a capacity, the
 workspaces and the lakehouses. This module builds all of it from code, in four ways, so you can

@@ -1,6 +1,6 @@
 # Module 01: Why automation matters
 
-*Part 1, Build the Foundation · 09:00 to 09:20 · Peer and Erwin*
+*Part 1, Build the Foundation*
 
 The same small platform, built three ways: a workspace on a capacity, three lakehouses, a role
 assignment and a notebook. By hand it's about 50 clicks and 10 minutes. With the Fabric CLI it's
